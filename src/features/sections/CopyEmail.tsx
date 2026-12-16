@@ -1,25 +1,30 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { SITE } from '@/lib/site';
 import s from './sections.module.css';
 
 export function CopyEmail() {
   const [copied, setCopied] = useState(false);
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
+      size="md"
       className={s.copy}
       data-copied={copied}
       onClick={() => {
         void navigator.clipboard?.writeText(SITE.email).catch(() => {});
         setCopied(true);
-        setTimeout(() => setCopied(false), 1600);
+        setTimeout(() => setCopied(false), 1800);
       }}
     >
-      <Copy size={13} aria-hidden />
-      <span aria-live="polite">{copied ? 'copied' : 'copy'}</span>
-    </button>
+      <span className={s.copyIcon} aria-hidden>
+        <Copy size={16} />
+        <Check size={16} />
+      </span>
+      <span aria-live="polite">{copied ? 'Copied' : 'Copy email'}</span>
+    </Button>
   );
 }

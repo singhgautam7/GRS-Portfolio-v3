@@ -29,7 +29,7 @@ export function buildDocuments(): SearchDoc[] {
       title: p.title,
       body: `${p.excerpt} ${p.summary} ${p.points.join(' ')} ${p.tech.join(' ')} ${p.type}`,
       tags: [...p.tech, p.type],
-      href: '/projects/',
+      href: `/projects/${p.slug}/`,
       external: p.external ?? p.github,
     });
   }

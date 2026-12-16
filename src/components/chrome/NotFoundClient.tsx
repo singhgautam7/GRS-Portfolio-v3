@@ -1,134 +1,61 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { Home, Search, Sparkles } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+import { Home, MessageCircle, Search } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Keycap2D, ModKey } from '@/components/ui/Keycap2D';
 import { useChrome } from './ChromeContext';
+import s from './notFound.module.css';
 
-const mono = 'var(--font-mono)';
+const noop = () => () => {};
 
 /** Terminal-card 404: a faux `cd: No such file or directory` transcript + exits. */
 export function NotFoundClient() {
-  const pathname = usePathname();
-  const router = useRouter();
   const { openPalette } = useChrome();
-  const badPath = pathname && pathname !== '/' ? pathname : '/somewhere';
+  // One static 404.html serves every bad URL, so the real path is only known after hydration.
+  const badPath = useSyncExternalStore(noop, () => location.pathname, () => '/somewhere');
 
   return (
-    <main
-      style={{
-        minHeight: 'calc(100vh - 58px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '40px clamp(18px,4vw,32px)',
-        animation: 'grsfade .3s ease',
-      }}
-    >
-      <div style={{ width: '100%', maxWidth: 620 }}>
-        <div
-          style={{
-            border: '1px solid var(--line-2)',
-            borderRadius: 14,
-            overflow: 'hidden',
-            background: 'var(--surface)',
-            boxShadow: 'var(--shadow)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '11px 15px',
-              borderBottom: '1px solid var(--line)',
-              background: 'var(--surface-2)',
-            }}
-          >
+    <main id="main" tabIndex={-1} className={s.main}>
+      <div className={s.wrap}>
+        <Card className={s.term}>
+          <div className={s.titlebar}>
             {[0, 1, 2].map((i) => (
-              <span key={i} style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--line-2)' }} />
+              <span key={i} className={s.dot} aria-hidden />
             ))}
-            <span style={{ fontFamily: mono, fontSize: 11.5, color: 'var(--ink-3)', marginLeft: 8 }}>
-              grs@infra ~ 404
+            <h1 className={s.title}>grs@infra ~ 404</h1>
+          </div>
+          <div className={s.body}>
+            <div>
+              <span className={s.dim}>grs@infra:~$</span> cd <span className={s.ink}>{badPath}</span>
+            </div>
+            <div className={s.warn}>bash: cd: {badPath}: No such file or directory</div>
+            <div className={s.gap}>
+              <span className={s.dim}>grs@infra:~$</span> <span className={s.ink}>whereis page</span>
+            </div>
+            <div>
+              page: <span className={s.hit}>not found</span>, but the good stuff is one command away.
+            </div>
+            <div className={`${s.gap} ${s.dim}`}># try one of these:</div>
+          </div>
+        </Card>
+        <div className={s.actions}>
+          <Button href="/" variant="accent" size="md">
+            <Home size={16} aria-hidden /> Home
+          </Button>
+          <Button size="md" onClick={(e) => openPalette(e.currentTarget.getBoundingClientRect())}>
+            <Search size={15} aria-hidden /> Search
+            <span data-kbd-hint>
+              <Keycap2D size="sm">
+                <ModKey />
+              </Keycap2D>{' '}
+              <Keycap2D size="sm">K</Keycap2D>
             </span>
-          </div>
-          <div style={{ padding: '26px 24px', fontFamily: mono, fontSize: 13.5, lineHeight: 1.8, color: 'var(--ink-2)' }}>
-            <div>
-              <span style={{ color: 'var(--ink-3)' }}>grs@infra:~$</span> cd{' '}
-              <span style={{ color: 'var(--ink)' }}>{badPath}</span>
-            </div>
-            <div style={{ color: 'var(--warn)' }}>bash: cd: {badPath}: No such file or directory</div>
-            <div style={{ marginTop: 14 }}>
-              <span style={{ color: 'var(--ink-3)' }}>grs@infra:~$</span>{' '}
-              <span style={{ color: 'var(--ink)' }}>whereis page</span>
-            </div>
-            <div>
-              page: <span style={{ color: 'var(--accent-text)' }}>not found</span>, but the good stuff is one
-              command away.
-            </div>
-            <div style={{ marginTop: 14, color: 'var(--ink-3)' }}># try one of these:</div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 20 }}>
-          <Link
-            href="/"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              height: 42,
-              padding: '0 18px',
-              background: 'var(--accent)',
-              color: 'var(--accent-ink)',
-              border: 'none',
-              borderRadius: 10,
-              cursor: 'pointer',
-              fontWeight: 600,
-              fontSize: 14,
-              textDecoration: 'none',
-            }}
-          >
-            <Home size={16} /> Home
-          </Link>
-          <button
-            onClick={(e) => openPalette(e.currentTarget.getBoundingClientRect())}
-            className="grs-ghost-btn"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              height: 42,
-              padding: '0 18px',
-              background: 'var(--surface-2)',
-              color: 'var(--ink-2)',
-              border: '1px solid var(--line-2)',
-              borderRadius: 10,
-              cursor: 'pointer',
-              fontFamily: mono,
-              fontSize: 13,
-            }}
-          >
-            <Search size={15} /> Jump to ⌘K
-          </button>
-          <button
-            onClick={() => router.push('/askme')}
-            className="grs-ghost-btn"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              height: 42,
-              padding: '0 18px',
-              background: 'var(--surface-2)',
-              color: 'var(--ink-2)',
-              border: '1px solid var(--line-2)',
-              borderRadius: 10,
-              cursor: 'pointer',
-              fontSize: 14,
-            }}
-          >
-            <Sparkles size={15} /> Ask me anything
-          </button>
+          </Button>
+          <Button href="/askme/" size="md">
+            <MessageCircle size={15} aria-hidden /> Ask me anything
+          </Button>
         </div>
       </div>
     </main>

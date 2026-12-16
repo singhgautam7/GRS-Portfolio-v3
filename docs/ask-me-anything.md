@@ -118,7 +118,7 @@ Evaluated top to bottom; earlier wins. Full copy lives in `intents.ts`.
 ## Special behaviours
 
 - **Experience** is computed dynamically from the start constant
-  `2019-01-13T09:00:00+05:30` (`src/lib/experience.ts`). Default phrasing is
+  `2019-10-01T09:00:00+05:30` (`src/lib/experience.ts`). Default phrasing is
   "7+ years"; a **precise mode** ("exactly how long…") returns years, months,
   days, hours and minutes.
 - **Easter eggs:** `whoami`, `sudo hire me`, `help`.

@@ -27,6 +27,12 @@
   object-position: right center;
   transition: opacity var(--dur-slow) var(--ease-out);
 }
+/* The still is framed for 1440; narrower, slide it clear of the text (its right edge is off-frame anyway). */
+@media (max-width: 1180px) {
+  .poster {
+    transform: translateX(12%);
+  }
+}
 .canvasHost {
   opacity: 0;
   transition: opacity var(--dur-slow) var(--ease-out);
@@ -68,12 +74,15 @@
   box-shadow: var(--cap-ui-raised);
   font-family: var(--font-mono);
   font-size: var(--fs-small);
+}
+/* Only while it shows: it repaints every frame, even when transparent. */
+.stage[data-loading='true'] .loaderKey {
   animation: loaderPress 1.2s var(--ease-press) infinite;
 }
-.loaderKey:nth-child(2) {
+.stage[data-loading='true'] .loaderKey:nth-child(2) {
   animation-delay: 0.15s;
 }
-.loaderKey:nth-child(3) {
+.stage[data-loading='true'] .loaderKey:nth-child(3) {
   animation-delay: 0.3s;
 }
 @keyframes loaderPress {
@@ -96,12 +105,13 @@
 }
 
 /* ---------- left column ---------- */
+/* Lines up with the page width used below (--page-width + --page-gutter, centred). */
 .left {
   position: absolute;
-  left: 96px;
+  left: max(var(--page-gutter), calc((100% - var(--page-width)) / 2));
   top: 0;
   bottom: 0;
-  width: 560px;
+  width: 580px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -154,9 +164,12 @@
   font-weight: var(--fw-semibold);
   text-wrap: balance;
 }
+.line {
+  display: block;
+}
 .lead {
   margin: 0;
-  max-width: 440px;
+  max-width: 480px;
   font-size: var(--fs-lead);
   line-height: var(--lh-body);
   color: var(--ink-2);
@@ -164,14 +177,10 @@
 }
 .ctas {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  margin-top: 38px;
-}
-.ctaRow {
-  display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 36px;
 }
 .mono {
   font-family: var(--font-mono);
@@ -181,6 +190,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
+  box-sizing: border-box;
   height: 52px;
   padding: 0 12px 0 20px;
   border-radius: var(--r-md);
@@ -191,26 +201,48 @@
   font-weight: var(--fw-medium);
   text-decoration: none;
   white-space: nowrap;
+  transition:
+    transform var(--dur-fast) var(--ease-press),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 .playBtn:hover {
-  opacity: 0.8;
+  transform: translateY(var(--key-rise));
+  box-shadow: var(--key-edge);
+}
+.playBtn:active {
+  transform: translateY(var(--key-travel));
+  box-shadow: none;
+  transition-duration: var(--dur-instant);
 }
 .keys {
   display: flex;
   gap: 3px;
 }
-.resumeBtn {
-  padding: 0 20px 0 18px;
+/* The resume is a plain text link: the two buttons carry the row. */
+.resumeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-medium);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 4px;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    text-decoration-color var(--dur-fast) var(--ease-out);
 }
-.ext {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  color: var(--ink-3);
+.resumeLink:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
 }
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, auto);
-  margin: 52px 0 0;
+  margin: 48px 0 0;
   border-top: 1px solid var(--line-2);
 }
 .kpi {
@@ -233,6 +265,7 @@
   line-height: 1;
   color: var(--ink);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .kpiL {
   font-size: 13px;
@@ -240,14 +273,54 @@
   white-space: nowrap;
 }
 
-/* ---------- hint line + selector (below the board) ---------- */
-.hint {
+/* ---------- entrance: pill, headline lines, subhead, CTAs, stats rise in, one after another ----------
+   The headline animates transform only (it is the LCP: it must be visible from the first frame). */
+@media (prefers-reduced-motion: no-preference) {
+  .pill,
+  .lead,
+  .ctas,
+  .kpis,
+  .mobileKeys {
+    animation: heroRise var(--dur-slow) var(--ease-out) both;
+    animation-delay: calc(var(--i) * var(--stagger-row));
+  }
+  .line {
+    animation: heroRiseT var(--dur-slow) var(--ease-out) both;
+    animation-delay: calc(var(--i) * var(--stagger-row));
+  }
+}
+.pill { --i: 0; }
+.line:nth-child(1) { --i: 1; }
+.line:nth-child(2) { --i: 2; }
+.lead { --i: 3; }
+.ctas { --i: 4; }
+.mobileKeys { --i: 4; }
+.kpis { --i: 5; }
+@keyframes heroRise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes heroRiseT {
+  from {
+    transform: translateY(0.35em);
+  }
+}
+
+/* ---------- hint line + selector (below the board, centred on its left part) ---------- */
+.hint,
+.selector {
+  --mid: min(calc(var(--board-left, 646px) + 280px), calc(100% - 232px));
   position: absolute;
-  left: 44.44%;
-  right: 16.67%;
-  top: 85.1%;
+  left: var(--mid);
+  transform: translateX(-50%);
   display: flex;
   justify-content: center;
+  width: max-content;
+}
+.hint {
+  top: 85.1%;
   z-index: 2;
   pointer-events: none;
   font-family: var(--font-mono);
@@ -273,12 +346,7 @@
   background: var(--accent);
 }
 .selector {
-  position: absolute;
-  left: 41.67%;
-  right: 13.89%;
   top: 88.9%;
-  display: flex;
-  justify-content: center;
   z-index: 35;
 }
 .mobileKeys {
@@ -286,8 +354,8 @@
 }
 
 /* ---------- mobile hero (4a) ---------- */
-@media (max-width: 1023px), (hover: none) and (pointer: coarse) {
-  /* 4a order: pill, headline, copy, keycap cluster + selector, then KPIs. */
+@media not all and (min-width: 1024px) and (hover: hover) {
+  /* 4a order: pill, headline, copy, keypad + selector, then KPIs. */
   .hero {
     height: auto;
     overflow: visible;
@@ -307,8 +375,6 @@
   }
   .pill {
     align-self: flex-start;
-  }
-  .pill {
     height: 30px;
     padding: 0 12px 0 10px;
     font-size: 10.5px;
@@ -355,31 +421,67 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding-top: 26px;
+    padding-top: 22px;
   }
 }
 
-/* ---------- mobile keycap cluster, per keyboard (Keycap Cluster.dc.html) ---------- */
+/* ---------- mobile keypad: CSS keys (fallback + accessible layer) under the 3D pad, one box ---------- */
+.padBox {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  aspect-ratio: 1 / 0.92;
+}
+.padCanvas {
+  position: absolute;
+  /* A little bigger than the box so the soft shadow is never cut by the canvas edge. */
+  inset: -4% -5%; /* stays inside the page gutter: any wider and phones zoom the page out */
+  opacity: 0;
+  transition: opacity var(--dur-slow) var(--ease-out);
+  pointer-events: none;
+}
+.padBox[data-live='true'] .padCanvas {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* Once the canvas is up the CSS keys stay for keyboards and screen readers: invisible and inert to
+   touch, but they show again while one has focus. */
+.padBox[data-live='true'] .cluster {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+.padBox[data-live='true'] .cluster:focus-within {
+  opacity: 1;
+  z-index: 1;
+}
+
+/* ---------- keypad, CSS version, per keyboard (Keycap Cluster.dc.html) ---------- */
 .cluster {
   --drop: rgba(0, 0, 0, 0.35);
-  position: relative;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px 12px;
-  padding: var(--deck-pad, 0);
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 1fr 1fr 1fr;
+  gap: 16px 10px;
+  padding: var(--deck-pad, 0 0 8px);
   border-radius: var(--deck-r, 0);
   background: var(--deck-bg, transparent);
   box-shadow: var(--deck-sh, none);
 }
 .ck {
-  height: 112px;
+  min-width: 0;
   border: none;
   border-radius: var(--r);
-  padding: 14px 18px 18px;
+  padding: 4px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  align-items: var(--align, flex-start);
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
   text-decoration: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -390,64 +492,49 @@
 .ck:active {
   transform: translateY(6px);
 }
+.ck:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
 .ckA {
   background: var(--a-bg);
   color: var(--a-fg);
   box-shadow: var(--a-sh);
 }
-.ckM {
-  background: var(--m-bg);
-  color: var(--m-fg);
-  box-shadow: var(--m-sh);
-}
 .ckC {
-  grid-column: span 2;
-  height: 96px;
-  padding: 14px 22px 18px;
+  grid-column: span 4;
   flex-direction: row;
-  align-items: flex-end;
+  gap: 12px;
   background: var(--c-bg);
   color: var(--kb-legend-accent);
   box-shadow: var(--c-sh);
 }
 .ckLeg {
   font-family: var(--leg-font, var(--font-mono));
-  font-size: var(--leg-size, 12px);
-  opacity: 0.75;
+  font-size: var(--leg-big, 22px);
+  line-height: 1;
   text-shadow: var(--leg-glow, none);
 }
 .ckLabel {
-  font-size: 17px;
-  font-weight: var(--fw-semibold);
+  font-family: var(--leg-font, var(--font-mono));
+  font-size: var(--leg-size, 11px);
+  font-weight: var(--fw-medium);
+  opacity: 0.85;
   white-space: nowrap;
   text-shadow: var(--leg-glow, none);
 }
-.ckRun {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-}
-.ckRun .ckLeg {
-  font-size: var(--fs-micro);
-}
-.ckBig {
-  font-size: 19px;
-  font-weight: var(--fw-semibold);
-}
-.ckEnter {
-  font-family: var(--font-mono);
+.ckC .ckLeg {
   font-size: 26px;
-  line-height: 1;
+}
+.ckC .ckLabel {
+  font-size: var(--fs-small);
+  opacity: 1;
 }
 .cluster[data-kb='thk'] {
   --r: 16px;
   --a-bg: var(--kb-cap);
   --a-fg: var(--kb-legend);
   --a-sh: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -4px 0 rgba(0, 0, 0, 0.05), 0 7px 0 var(--kb-cap-mod), 0 16px 22px -10px var(--drop);
-  --m-bg: var(--kb-cap-mod);
-  --m-fg: var(--kb-legend-mod);
-  --m-sh: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -4px 0 rgba(0, 0, 0, 0.06), 0 7px 0 var(--kb-plate), 0 16px 22px -10px var(--drop);
   --c-bg: var(--kb-cap-accent);
   --c-sh: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -4px 0 rgba(0, 0, 0, 0.08), 0 7px 0 var(--accent-text), 0 18px 26px -10px var(--accent-soft), 0 16px 22px -10px rgba(0, 0, 0, 0.3);
 }
@@ -460,9 +547,6 @@
   --a-bg: var(--kb-cap);
   --a-fg: var(--kb-legend);
   --a-sh: 0 0 0 3px var(--kb-plate), 0 2px 0 3px var(--kb-plate);
-  --m-bg: var(--kb-cap-mod);
-  --m-fg: var(--kb-legend-mod);
-  --m-sh: 0 0 0 3px var(--kb-plate), 0 2px 0 3px var(--kb-plate);
   --c-bg: var(--kb-cap-accent);
   --c-sh: 0 0 0 3px var(--kb-plate), 0 2px 0 3px var(--kb-plate), 0 0 24px -6px var(--accent);
 }
@@ -479,9 +563,6 @@
   --a-bg: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.5), transparent 55%), var(--kb-cap);
   --a-fg: var(--kb-legend);
   --a-sh: 0 0 0 4px var(--kb-metal), 0 0 0 5px rgba(0, 0, 0, 0.25), 0 10px 0 2px rgba(0, 0, 0, 0.14), 0 18px 20px -10px var(--drop);
-  --m-bg: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.4), transparent 55%), var(--kb-cap-mod);
-  --m-fg: var(--kb-legend-mod);
-  --m-sh: var(--a-sh);
   --c-bg: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.4), transparent 55%), var(--kb-cap-accent);
   --c-sh: var(--a-sh);
 }
@@ -495,9 +576,6 @@
   --a-bg: var(--kb-cap-2);
   --a-fg: var(--kb-legend);
   --a-sh: inset 0 5px 0 rgba(255, 255, 255, 0.45), inset 0 -7px 0 rgba(0, 0, 0, 0.08), 0 6px 0 rgba(0, 0, 0, 0.12), 0 14px 20px -8px rgba(0, 0, 0, 0.3);
-  --m-bg: var(--kb-cap-3);
-  --m-fg: var(--kb-legend);
-  --m-sh: var(--a-sh);
   --c-bg: var(--kb-cap-accent);
   --c-sh: inset 0 5px 0 rgba(255, 255, 255, 0.4), inset 0 -7px 0 rgba(0, 0, 0, 0.1), 0 6px 0 rgba(0, 0, 0, 0.14), 0 14px 20px -8px rgba(0, 0, 0, 0.3);
 }
@@ -510,9 +588,6 @@
   --a-bg: radial-gradient(circle at 26px 26px, transparent 0 12px, rgba(0, 0, 0, 0.24) 13px 15px, transparent 16px), linear-gradient(180deg, rgba(255, 255, 255, 0.28), transparent 42%), var(--kb-cap);
   --a-fg: var(--kb-legend);
   --a-sh: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 8px 0 var(--kb-plate), 0 18px 22px -10px rgba(0, 0, 0, 0.45);
-  --m-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent 40%), var(--kb-cap-mod);
-  --m-fg: var(--kb-legend-mod);
-  --m-sh: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 8px 0 var(--kb-plate), 0 18px 22px -10px rgba(0, 0, 0, 0.45);
   --c-bg: var(--kb-cap-accent);
   --c-sh: inset 0 2px 0 rgba(255, 255, 255, 0.3), 0 8px 0 var(--kb-plate), 0 18px 22px -10px rgba(0, 0, 0, 0.45);
 }
@@ -533,7 +608,8 @@
   --r: 999px;
   --align: center;
   --leg-font: var(--font-pixel);
-  --leg-size: 10px;
+  --leg-size: 8px;
+  --leg-big: 18px;
   --deck-pad: 18px 16px;
   --deck-r: 20px;
   --deck-bg: var(--kb-case);
@@ -541,23 +617,34 @@
   --a-bg: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.6), transparent 42%), var(--kb-cap);
   --a-fg: var(--kb-legend);
   --a-sh: 0 0 0 5px var(--kb-metal), 0 7px 0 4px rgba(0, 0, 0, 0.24), 0 16px 22px -8px rgba(0, 0, 0, 0.35);
-  --m-bg: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.6), transparent 42%), var(--kb-cap-2);
-  --m-fg: var(--kb-legend);
-  --m-sh: var(--a-sh);
   --c-bg: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.55), transparent 42%), var(--kb-cap-accent);
   --c-sh: var(--a-sh);
 }
 :global([data-theme='dark']) .cluster[data-kb='8bt'] {
   --a-sh: 0 0 0 5px var(--kb-metal), 0 7px 0 4px rgba(0, 0, 0, 0.24), 0 16px 22px -8px rgba(0, 0, 0, 0.35), 0 0 30px -2px var(--kb-cap);
-  --m-sh: 0 0 0 5px var(--kb-metal), 0 7px 0 4px rgba(0, 0, 0, 0.24), 0 16px 22px -8px rgba(0, 0, 0, 0.35), 0 0 30px -2px var(--kb-cap-2);
   --c-sh: 0 0 0 5px var(--kb-metal), 0 7px 0 4px rgba(0, 0, 0, 0.24), 0 16px 22px -8px rgba(0, 0, 0, 0.35), 0 0 30px -2px var(--accent);
 }
 @media (prefers-reduced-motion: reduce) {
   .live,
-  .loaderKey {
+  .stage .loaderKey.loaderKey.loaderKey {
     animation: none;
   }
   .ck:active {
     transform: none;
   }
+}
+
+/* Count-up: the final value holds the width, the live counter sits over it. */
+.count {
+  position: relative;
+  display: inline-block;
+}
+.count[data-counting='true'] .countFinal {
+  visibility: hidden;
+}
+.countLive {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
 }

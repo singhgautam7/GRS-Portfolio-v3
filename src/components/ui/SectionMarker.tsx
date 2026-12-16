@@ -11,7 +11,8 @@ export function SectionMarker({
   live = false,
   right,
 }: {
-  index: string;
+  /** Landing sections are numbered; pages are not. */
+  index?: string;
   label: string;
   live?: boolean;
   right?: ReactNode;
@@ -19,7 +20,7 @@ export function SectionMarker({
   return (
     <div className={s.marker}>
       {live && <span className={s.liveDot} aria-hidden />}
-      <span className={s.markerLabel}>{`// ${index} · ${label.toUpperCase()}`}</span>
+      <span className={s.markerLabel}>{`// ${index ? `${index} · ` : ''}${label.toUpperCase()}`}</span>
       <span className={s.markerLine} aria-hidden />
       {right != null && <span className={s.markerRight}>{right}</span>}
     </div>

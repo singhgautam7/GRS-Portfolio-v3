@@ -4,7 +4,7 @@ const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
 /**
  * Total years of experience as a float, measured from the configured start
- * constant (13 Jan 2019, 9:00 IST) to `now`. Uses 365.25 days/year.
+ * constant (1 Oct 2019, 9:00 IST) to `now`. Uses 365.25 days/year.
  */
 export function experienceYears(now: Date = new Date()): number {
   const start = new Date(SITE.experienceStart);

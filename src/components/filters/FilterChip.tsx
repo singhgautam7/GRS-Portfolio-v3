@@ -1,6 +1,6 @@
-const mono = 'var(--font-mono)';
+import s from './filters.module.css';
 
-/** A single filter chip: label, optional global count, active state. */
+/** A single filter chip: label, optional global count, pressed state. */
 export function FilterChip({
   label,
   count,
@@ -13,32 +13,9 @@ export function FilterChip({
   onClick: () => void;
 }) {
   return (
-    <button
-      onClick={onClick}
-      aria-pressed={active}
-      style={{
-        flex: 'none',
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 7,
-        fontFamily: mono,
-        fontSize: 12.5,
-        cursor: 'pointer',
-        padding: '7px 13px',
-        borderRadius: 8,
-        whiteSpace: 'nowrap',
-        border: `1px solid ${active ? 'var(--accent)' : 'var(--line)'}`,
-        background: active ? 'var(--accent)' : 'var(--surface-2)',
-        color: active ? 'var(--accent-ink)' : 'var(--ink-2)',
-        transition: 'border-color .15s, color .15s, background .15s',
-      }}
-    >
+    <button type="button" onClick={onClick} aria-pressed={active} className={s.key}>
       {label}
-      {count !== undefined && (
-        <span style={{ fontSize: 11, color: active ? 'var(--accent-ink)' : 'var(--ink-3)', opacity: 0.85 }}>
-          {count}
-        </span>
-      )}
+      {count !== undefined && <span className={s.count}>{count}</span>}
     </button>
   );
 }

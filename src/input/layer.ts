@@ -29,6 +29,8 @@ export interface InputState {
   /** Most of the hero keyboard is on screen: Space/arrows press keys instead of scrolling, and
    * Firefox quick-find keys are claimed. */
   keyboardVisible: boolean;
+  /** The landing hero fills the middle of the screen: the only place keys make sound. */
+  heroInView: boolean;
   /** Easter-egg sequences (Arcade only). */
   sequences: boolean;
 }
@@ -73,6 +75,7 @@ export function createInputLayer(opts: { os: OS; now?: () => number }): InputLay
     blocked: false,
     pointerOverKeyboard: false,
     keyboardVisible: false,
+    heroInView: false,
     sequences: false,
   };
   const subs = new Set<(s: InputState) => void>();

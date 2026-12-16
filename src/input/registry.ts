@@ -22,6 +22,7 @@ export type ShortcutId =
   | 'go:about'
   | 'go:experience'
   | 'go:projects'
+  | 'go:timeline'
   | 'go:writing'
   | 'go:contact';
 
@@ -40,6 +41,8 @@ export interface Shortcut {
   /** Chord second key (after G). */
   chord?: string;
   target?: SectionId;
+  /** Dedicated page the chord opens instead of a landing section. */
+  path?: string;
 }
 
 export const SHORTCUTS: Shortcut[] = [
@@ -58,6 +61,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'go:about', label: 'About', group: 'GO TO', keys: ['G', 'then', 'A'], code: 'KeyA', keyLabel: 'About', chord: 'a', target: 'about' },
   { id: 'go:experience', label: 'Experience', group: 'GO TO', keys: ['G', 'then', 'E'], code: 'KeyE', keyLabel: 'Experience', chord: 'e', target: 'experience' },
   { id: 'go:projects', label: 'Projects', group: 'GO TO', keys: ['G', 'then', 'P'], code: 'KeyP', keyLabel: 'Projects', chord: 'p', target: 'projects' },
+  { id: 'go:timeline', label: 'Timeline', group: 'GO TO', keys: ['G', 'then', 'T'], code: 'KeyT', keyLabel: 'Timeline', chord: 't', path: '/timeline' },
   { id: 'go:writing', label: 'Writing', group: 'GO TO', keys: ['G', 'then', 'W'], code: 'KeyW', keyLabel: 'Writing', chord: 'w', target: 'writing' },
   { id: 'go:contact', label: 'Contact', group: 'GO TO', keys: ['G', 'then', 'C'], code: 'KeyC', keyLabel: 'Contact', chord: 'c', target: 'contact' },
 ];

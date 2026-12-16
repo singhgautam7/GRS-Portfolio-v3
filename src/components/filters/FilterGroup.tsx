@@ -1,7 +1,6 @@
 import { FilterChip } from './FilterChip';
 import type { ResolvedGroup } from '@/lib/filters/useArchiveFilters';
-
-const mono = 'var(--font-mono)';
+import s from './filters.module.css';
 
 /**
  * A labeled filter row: a mono group label and its option chips. Single-mode
@@ -20,38 +19,11 @@ export function FilterGroup<T>({
   const withCounts = config.withCounts !== false;
 
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, minWidth: 0 }}>
-      <span
-        style={{
-          fontFamily: mono,
-          fontSize: 11,
-          letterSpacing: '0.14em',
-          color: 'var(--ink-3)',
-          flex: 'none',
-          width: 52,
-          paddingTop: 8,
-        }}
-      >
-        {config.label}
-      </span>
-      <div
-        className={config.scroll ? 'grs-rail' : undefined}
-        style={{
-          display: 'flex',
-          gap: 8,
-          minWidth: 0,
-          flexWrap: config.scroll ? 'nowrap' : 'wrap',
-          overflowX: config.scroll ? 'auto' : 'visible',
-          paddingBottom: config.scroll ? 4 : 0,
-        }}
-      >
+    <div className={s.group}>
+      <span className={s.groupLabel}>{config.label}</span>
+      <div className={s.options} data-scroll={config.scroll || undefined}>
         {config.hasAll && (
-          <FilterChip
-            label="All"
-            count={withCounts ? allCount : undefined}
-            active={allActive}
-            onClick={onClear}
-          />
+          <FilterChip label="All" count={withCounts ? allCount : undefined} active={allActive} onClick={onClear} />
         )}
         {options.map((opt) => (
           <FilterChip

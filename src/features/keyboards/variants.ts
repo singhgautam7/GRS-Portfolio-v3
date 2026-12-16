@@ -13,8 +13,8 @@ export interface VariantMeta {
 }
 
 export const VARIANTS: VariantMeta[] = [
-  { id: 'thk', chip: 'thk', name: 'Mechanical', subtitle: 'Deep, tactile switch (default)', layout: 'full' },
-  { id: 'tik', chip: 'tik', name: 'Laptop', subtitle: 'Soft, low-travel click', layout: 'full' },
+  { id: 'thk', chip: 'thk', name: 'Mechanical', subtitle: 'Deep, low thock', layout: 'full' },
+  { id: 'tik', chip: 'tik', name: 'Laptop', subtitle: 'Soft, quiet click', layout: 'full' },
   { id: 'clk', chip: 'clk', name: 'Typewriter', subtitle: 'Clack, with a bell on Enter', layout: 'compact' },
   { id: 'pop', chip: 'pop', name: 'Bubble', subtitle: 'Soft pops', layout: 'full' },
   { id: 'pew', chip: 'pew', name: 'Bullet', subtitle: 'Pew. Pew pew.', layout: 'full' },

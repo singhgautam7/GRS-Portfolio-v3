@@ -47,9 +47,49 @@
   color: var(--ink-3);
 }
 .list {
+  position: relative;
   max-height: 440px;
   overflow: auto;
   padding: 6px 8px 10px;
+}
+/* One highlight that slides to the active row (rows sit above it). */
+.hl {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 0;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    height var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.hl[data-on='true'] {
+  opacity: 1;
+}
+/* Rows that newly appear while typing fade in; rows that stay do not replay. */
+.item {
+  position: relative;
+  z-index: 1;
+  animation: rowIn var(--dur-fast) var(--ease-out) both;
+}
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl {
+    transition: none;
+  }
+  .item {
+    animation: none;
+  }
 }
 .group {
   padding: 12px 12px 6px;
@@ -70,9 +110,6 @@
   color: var(--ink);
   cursor: pointer;
   text-align: left;
-}
-.row[aria-selected='true'] {
-  background: var(--surface-2);
 }
 .rowLabel {
   font-size: 15px;
@@ -272,6 +309,8 @@
   color: var(--ink-3);
 }
 .closeKey {
+  padding: 0;
+  background: none;
   border: none;
   cursor: pointer;
 }

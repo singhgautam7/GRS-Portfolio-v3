@@ -13,10 +13,34 @@
   top: 84px;
   right: 378px;
   bottom: 140px;
-  transition: opacity var(--dur-slow);
+  transition:
+    opacity var(--dur-slow) var(--ease-out),
+    transform var(--dur-slow) var(--ease-out);
 }
+/* Behind the scenario picker: the scene keeps moving as a quiet backdrop. */
 .scene[data-dim='true'] {
-  opacity: 0.9;
+  opacity: 0.85;
+  transform: scale(1.3);
+}
+/* Goal met: the scene glows once and the packets pulse. */
+.scene[data-win='true'] {
+  animation: sceneWin var(--dur-xslow) var(--ease-out);
+}
+.scene[data-win='true'] circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: packetPulse var(--dur-slow) var(--ease-spring) 2;
+}
+@keyframes sceneWin {
+  40% {
+    filter: drop-shadow(0 0 28px var(--ok));
+    transform: scale(1.015);
+  }
+}
+@keyframes packetPulse {
+  50% {
+    transform: scale(2);
+  }
 }
 .label {
   font-family: var(--font-mono);
@@ -181,6 +205,7 @@
   border: 1px solid var(--line-2);
   box-shadow: var(--shadow-overlay);
   z-index: 7;
+  transform-origin: top right;
 }
 .breakItem {
   display: flex;
@@ -330,6 +355,15 @@
   flex-direction: column;
   gap: 10px;
   z-index: 3;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out),
+    visibility var(--dur-base);
+}
+.side[data-hidden='true'] {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(12px);
 }
 .goal {
   padding: 16px 18px;
@@ -405,7 +439,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) 92px;
   gap: 2px 12px;
   align-items: center;
 }
@@ -415,6 +449,9 @@
 }
 .sparkWrap {
   grid-row: span 2;
+  grid-column: 2;
+  width: 92px;
+  min-width: 0;
 }
 .sparkWrap svg {
   display: block;
@@ -426,7 +463,9 @@
 .metricValue {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 0 8px;
   margin-top: 4px;
   font-size: 24px;
   font-weight: var(--fw-semibold);
@@ -456,6 +495,7 @@
   flex-direction: column;
   gap: 14px;
   z-index: 5;
+  transform-origin: top right;
 }
 .inspHead {
   display: flex;
@@ -617,6 +657,10 @@
 }
 .traffic {
   height: 28px;
+  touch-action: pan-y; /* a horizontal drag moves the slider, never the page */
+}
+.mControls .traffic {
+  height: 44px;
 }
 .traffic::-webkit-slider-runnable-track {
   height: 8px;
@@ -751,27 +795,44 @@
 /* scenario picker */
 .scrim {
   position: absolute;
-  inset: 68px 0 0 0;
-  background: var(--scrim);
+  inset: 0;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--bg) 78%, transparent) 25%, color-mix(in srgb, var(--bg) 10%, transparent) 100%);
   z-index: 5;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-slow) var(--ease-out),
+    visibility var(--dur-slow);
+}
+.scrim[data-open='false'] {
+  opacity: 0;
+  visibility: hidden;
 }
 .pickerWrap {
   position: absolute;
   left: 50%;
-  top: 150px;
-  transform: translateX(-50%);
+  top: calc(50% + 34px);
+  transform: translate(-50%, -50%);
   width: min(1040px, calc(100% - 48px));
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 28px;
   align-items: center;
   z-index: 6;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    translate var(--dur-base) var(--ease-out),
+    visibility var(--dur-base);
+}
+.pickerWrap[data-open='false'] {
+  opacity: 0;
+  translate: 0 16px;
+  visibility: hidden;
 }
 .pickerHead {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   text-align: center;
 }
 .pickTag {
@@ -780,19 +841,27 @@
   letter-spacing: 0.16em;
   color: var(--ink-2);
   background: var(--surface);
+  border: 1px solid var(--line);
   padding: 6px 12px;
   border-radius: var(--r-pill);
 }
 .pickTitle {
   margin: 0;
+  max-width: 24ch;
   font-size: 44px;
   font-weight: var(--fw-semibold);
   letter-spacing: -0.035em;
   line-height: 1.05;
   color: var(--ink);
-  background: var(--bg);
-  padding: 6px 18px;
-  border-radius: 12px;
+  text-wrap: balance;
+}
+.pickIntro {
+  margin: 0;
+  max-width: 52ch;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: balance;
 }
 .pickGrid {
   display: grid;
@@ -800,21 +869,30 @@
   gap: 14px;
   width: 100%;
 }
-.pickCard {
+.pickGrid .pickCard {
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 24px 26px;
   border-radius: var(--r-xl);
-  background: var(--surface);
-  border: 1px solid var(--line-2);
+  border-color: var(--line-2);
   box-shadow: var(--shadow-2);
-  color: var(--ink);
+  font-family: inherit;
   text-align: left;
   cursor: pointer;
 }
-.pickCard[data-first='true'],
-.pickCard:hover {
+.pickerWrap[data-open='true'] .pickCard {
+  animation: pickIn var(--dur-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger-item));
+}
+@keyframes pickIn {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+.pickGrid .pickCard[data-first='true'],
+.pickGrid .pickCard:hover {
   border-color: var(--accent);
 }
 .pickRow {
@@ -836,13 +914,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: auto;
+  padding-top: 6px;
   font-size: var(--fs-small);
   font-weight: var(--fw-medium);
 }
 
 /* result card */
 .result {
+  margin: auto;
   width: 600px;
   border-radius: 24px;
 }
@@ -913,24 +993,57 @@
   margin-top: 4px;
   flex-wrap: wrap;
 }
-.primary,
-.secondary {
-  height: 48px;
-  padding: 0 22px;
+
+/* Goal met: the card pops with the spring, the dot rings out, the stats key in one by one. */
+.resultInner[data-status='met'] {
+  animation: resultPop var(--dur-slow) var(--ease-spring) var(--dur-base) backwards;
+}
+.resultInner[data-status='met'] .bigDot {
+  box-shadow: 0 0 0 0 var(--ok);
+  animation: dotRing var(--dur-xslow) var(--ease-out) var(--dur-base) 2;
+}
+.resultInner[data-status='met'] .resultStat {
+  animation: resultPop var(--dur-slow) var(--ease-spring) backwards;
+}
+.resultInner[data-status='met'] .resultStat:nth-child(1) {
+  animation-delay: calc(var(--dur-base) + var(--stagger-item));
+}
+.resultInner[data-status='met'] .resultStat:nth-child(2) {
+  animation-delay: calc(var(--dur-base) + 2 * var(--stagger-item));
+}
+.resultInner[data-status='met'] .resultStat:nth-child(3) {
+  animation-delay: calc(var(--dur-base) + 3 * var(--stagger-item));
+}
+/* Failure: no bounce, just a calm fade. */
+.resultInner[data-status='failed'] {
+  animation: resultFade var(--dur-base) var(--ease-out) backwards;
+}
+@keyframes resultPop {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(10px);
+  }
+}
+@keyframes resultFade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dotRing {
+  to {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+.resultHint {
+  margin: 0;
+  padding: 12px 14px;
   border-radius: var(--r-md);
-  font-size: 15px;
-  font-weight: var(--fw-medium);
-  cursor: pointer;
-}
-.primary {
-  border: none;
-  background: var(--ink);
-  color: var(--bg);
-}
-.secondary {
   border: 1px solid var(--line-2);
-  background: transparent;
-  color: var(--ink);
+  border-left: 3px solid var(--warn);
+  background: var(--surface-2);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--ink-2);
 }
 
 @media (max-width: 1280px) {
@@ -948,6 +1061,10 @@
   min-height: 100dvh;
   padding-bottom: 220px;
   background: var(--bg);
+}
+.mPage[data-landing='true'] {
+  min-height: 0;
+  padding-bottom: var(--tabbar-height, 0px);
 }
 .mTop {
   height: 52px;
@@ -1031,7 +1148,7 @@
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: 28px;
+  bottom: calc(var(--tabbar-height, 0px) + 28px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1081,6 +1198,7 @@
   font-weight: var(--fw-medium);
   cursor: pointer;
 }
+
 .mPage .pickerWrap {
   position: static;
   transform: none;
@@ -1089,8 +1207,6 @@
 }
 .mPage .pickTitle {
   font-size: 28px;
-  background: none;
-  padding: 0;
 }
 .mPage .pickGrid {
   grid-template-columns: 1fr;
@@ -1104,5 +1220,132 @@
   }
   .resultTitle {
     font-size: 26px;
+  }
+}
+
+/* ---------- panels ease in and out (closed state is the base, open is data-open) ---------- */
+.inspector,
+.breakAnchor .breakMenu,
+.railTip {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px) scale(0.97);
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out),
+    visibility var(--dur-base);
+}
+.railTip {
+  transform: translateY(-50%) translateX(-8px);
+}
+.inspector[data-open='true'],
+.breakAnchor .breakMenu[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.railTip[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%);
+}
+@starting-style {
+  .inspector[data-open='true'],
+  .breakAnchor .breakMenu[data-open='true'] {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  .railTip[data-open='true'] {
+    opacity: 0;
+    transform: translateY(-50%) translateX(-8px);
+  }
+}
+/* ---------- everything clickable moves like a key ---------- */
+.back,
+.breakBtn,
+.reset,
+.play,
+.remove,
+.mBack,
+.mPlay,
+.mBreak {
+  transition:
+    transform var(--dur-fast) var(--ease-press),
+    box-shadow var(--dur-fast) var(--ease-press),
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.back:hover,
+.breakBtn:hover,
+.reset:hover,
+.play:hover,
+.remove:hover,
+.mBack:hover,
+.mPlay:hover,
+.mBreak:hover {
+  transform: translateY(var(--key-rise));
+  box-shadow: var(--key-edge);
+}
+.back:active,
+.breakBtn:active,
+.reset:active,
+.play:active,
+.remove:active,
+.mBack:active,
+.mPlay:active,
+.mBreak:active {
+  transform: translateY(var(--key-travel));
+  box-shadow: none;
+  transition-duration: var(--dur-instant);
+}
+.railKey {
+  transition:
+    transform var(--dur-fast) var(--ease-press),
+    box-shadow var(--dur-fast) var(--ease-press);
+}
+.railKey:hover:not([data-state='soon']) {
+  transform: translateY(var(--key-rise));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .scene[data-win='true'],
+  .scene[data-win='true'] circle,
+  .side,
+  .scrim,
+  .pickerWrap,
+  .pickerWrap[data-open='true'] .pickCard,
+  .inspector,
+  .breakAnchor .breakMenu,
+  .railTip,
+  .resultInner,
+  .resultInner .bigDot,
+  .resultInner .resultStat,
+  .back,
+  .breakBtn,
+  .reset,
+  .play,
+  .remove,
+  .railKey,
+  .mBack,
+  .mPlay,
+  .mBreak,
+  .bar div {
+    animation: none !important;
+    transition: none !important;
+  }
+  .back:hover,
+  .breakBtn:hover,
+  .reset:hover,
+  .play:hover,
+  .remove:hover,
+  .railKey:hover,
+  .mBack:hover,
+  .mPlay:hover,
+  .mBreak:hover {
+    transform: none;
+  }
+  .pickerWrap[data-open='false'] {
+    translate: none;
   }
 }

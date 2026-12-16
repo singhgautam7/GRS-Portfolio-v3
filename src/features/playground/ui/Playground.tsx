@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getInput } from '@/input';
 import { Keycap2D } from '@/components/ui/Keycap2D';
 import { Dialog } from '@/components/ui/Dialog';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { useNavigate } from '@/components/chrome/PageTransitions';
 import { CAL, TIERS } from '../engine/calibration';
 import type { Tier } from '../engine/calibration';
 import { createSim, resultLines, resultTitle } from '../engine/sim';
@@ -121,7 +123,7 @@ function Stepper({ label, value, onChange, min, max }: { label: string; value: n
   );
 }
 
-function Inspector({ node, st, dispatch, onClose }: { node: SceneNode; st: SimState; dispatch: (a: Action) => void; onClose: () => void }) {
+function Inspector({ node, open, st, dispatch, onClose }: { node: SceneNode; open: boolean; st: SimState; dispatch: (a: Action) => void; onClose: () => void }) {
   const g = st.graph, o = st.out;
   const id = node === 'workers' ? 'queue' : node === 'replicas' ? 'db' : node;
   const d = DESC[id];
@@ -170,7 +172,7 @@ function Inspector({ node, st, dispatch, onClose }: { node: SceneNode; st: SimSt
     rows.push({ label: 'Served at the edge', value: `${Math.round(CAL.staticShare * CAL.cdnHit * 100)}%`, effect: `${Math.round(CAL.cdnHit * 100)}% of images and scripts never reach your servers · $${CAL.cdn.price}/mo` });
   }
   return (
-    <div className={s.inspector} role="region" aria-label={`${d.name} settings`}>
+    <div className={s.inspector} role="region" aria-label={`${d.name} settings`} data-open={open} inert={!open}>
       <div className={s.inspHead}>
         <div className={s.inspTitles}>
           <span className={s.tag}>SELECTED</span>
@@ -207,16 +209,17 @@ function Inspector({ node, st, dispatch, onClose }: { node: SceneNode; st: SimSt
   );
 }
 
-function Picker({ onPick, mobile }: { onPick: (sc: Scenario) => void; mobile: boolean }) {
+function Picker({ onPick, mobile, open = true }: { onPick: (sc: Scenario) => void; mobile: boolean; open?: boolean }) {
   return (
-    <div className={s.pickerWrap}>
+    <div className={s.pickerWrap} data-open={open} inert={!open}>
       <div className={s.pickerHead}>
         <span className={s.pickTag}>PICK A SCENARIO</span>
         <h1 className={s.pickTitle}>Push traffic through a system and see what breaks.</h1>
+        <p className={s.pickIntro}>Pick a situation, add servers and caches, then drag the traffic slider and watch what holds up.</p>
       </div>
       <div className={s.pickGrid}>
         {SCENARIOS.map((sc, i) => (
-          <button key={sc.id} type="button" className={s.pickCard} data-first={i === 0} onClick={() => onPick(sc)}>
+          <Card key={sc.id} as="button" type="button" interactive className={s.pickCard} data-first={i === 0} style={{ '--i': i } as React.CSSProperties} onClick={() => onPick(sc)}>
             <span className={s.pickRow}>
               <span className={s.tag}>{sc.tag}</span>
               <span className={s.meta}>{mobile && sc.desktopOnly ? 'Best on desktop' : sc.meta}</span>
@@ -226,20 +229,19 @@ function Picker({ onPick, mobile }: { onPick: (sc: Scenario) => void; mobile: bo
             <span className={s.start}>
               Start <span className={s.mono}>→</span>
             </span>
-          </button>
+          </Card>
         ))}
       </div>
     </div>
   );
 }
 
-
 /**
  * System Design Playground (design 3a–3i, mobile 4d). Engine runs outside React; the UI reads a
  * throttled snapshot; metrics + goal are announced through a throttled polite live region.
  */
 export function Playground() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const mobile = useMobile();
   const [sc, setSc] = useState<Scenario | null>(null);
   const [picked, setPicked] = useState(false);
@@ -247,24 +249,47 @@ export function Playground() {
   const [sel, setSel] = useState<SceneNode | null>(null);
   const [breakOpen, setBreakOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const lastSel = useRef<SceneNode | null>(null);
+  if (sel) lastSel.current = sel;
   const [announce, setAnnounce] = useState('');
   const lastAnnounce = useRef({ t: 0, status: '' });
 
   // Deep link: /playground#viral (static export: the hash survives without a server).
+  // Back and Forward move between the landing and a scenario.
   useEffect(() => {
-    const id = location.hash.slice(1);
-    const found = SCENARIOS.find((x) => x.id === id);
-    setSc(found ?? scenario('viral'));
-    setPicked(!!found);
+    const sync = () => {
+      const found = SCENARIOS.find((x) => x.id === location.hash.slice(1));
+      setSel(null);
+      setDismissed(false);
+      setSc(found ?? scenario('viral')); // the landing's backdrop is always the first scenario
+      setPicked(!!found);
+    };
+    sync();
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
   }, []);
   const pick = (x: Scenario) => {
-    history.replaceState(null, '', `#${x.id}`);
+    // One history step from the landing, however many scenarios follow.
+    history[picked ? 'replaceState' : 'pushState'](null, '', `#${x.id}`);
     setSel(null);
     setDismissed(false);
     if (x === sc) reset();
     else setSc(x);
     setPicked(true);
   };
+  const toLanding = () => {
+    history.replaceState(null, '', location.pathname);
+    setSel(null);
+    setSc(scenario('viral'));
+    setPicked(false);
+  };
+  // A scenario swaps the site bars for its own header (the inline theme script does the same before
+  // first paint on a deep link).
+  useLayoutEffect(() => {
+    if (!sc) return;
+    document.documentElement.toggleAttribute('data-scene', picked);
+  }, [sc, picked]);
+  useLayoutEffect(() => () => document.documentElement.removeAttribute('data-scene'), []);
 
   // Esc: close the top thing, else back to the portfolio.
   useEffect(
@@ -272,9 +297,9 @@ export function Playground() {
       getInput().handle('escape', () => {
         if (breakOpen) setBreakOpen(false);
         else if (sel) setSel(null);
-        else router.push('/');
+        else navigate('/');
       }),
-    [breakOpen, sel, router],
+    [breakOpen, sel, navigate],
   );
 
   // Throttled polite announcements: on goal status change, else at most every 8s.
@@ -302,7 +327,7 @@ export function Playground() {
     { what: 'primary' as const, label: 'Fail the database primary', sub: 'Writes stop until a replica takes over.', off: snap.health.primaryDownAt !== null },
   ];
   const breakMenu = (
-    <div className={s.breakMenu} role="menu">
+    <div className={s.breakMenu} role="menu" data-open={breakOpen} inert={!breakOpen}>
       {breakItems.map((b) => (
         <button key={b.what} type="button" role="menuitem" disabled={b.off} className={s.breakItem} onClick={() => { dispatch({ type: 'fail', what: b.what }); setBreakOpen(false); }}>
           <span className={s.breakLabel}>
@@ -331,12 +356,15 @@ export function Playground() {
     />
   );
 
+  const won = snap.goal.status === 'met';
+  const pool = SCENARIOS.filter((x) => !(mobile && x.desktopOnly));
+  const next = pool[(pool.indexOf(sc) + 1) % pool.length]!;
   const result = ended && (
     <Dialog open onClose={() => setDismissed(true)} label="Scenario result" className={s.result}>
-      <div className={s.resultInner}>
+      <div className={s.resultInner} data-status={won ? 'met' : 'failed'}>
         <span className={s.resultTag}>
-          <span className={s.bigDot} style={{ background: snap.goal.status === 'met' ? 'var(--ok)' : 'var(--danger)' }} aria-hidden />
-          {snap.goal.status === 'met' ? `GOAL MET · ${fmtClock(snap.t)}` : sc.window?.kind === 'during' ? `NOT QUITE · HELD ${Math.round(snap.goal.held)}s OF ${sc.window.to - sc.window.from}s` : 'NOT QUITE'}
+          <span className={s.bigDot} style={{ background: won ? 'var(--ok)' : 'var(--danger)' }} aria-hidden />
+          {won ? `GOAL MET · ${fmtClock(snap.t)}` : sc.window?.kind === 'during' ? `NOT QUITE · HELD ${Math.round(snap.goal.held)}s OF ${sc.window.to - sc.window.from}s` : 'NOT QUITE'}
         </span>
         <h2 className={s.resultTitle}>{resultTitle(sc, snap)}</h2>
         <div className={s.resultStats}>
@@ -352,7 +380,7 @@ export function Playground() {
           ))}
         </div>
         <div className={s.resultList}>
-          <span className={s.label}>{snap.goal.status === 'met' ? 'WHAT WORKED' : 'WHAT BROKE · WHAT TO TRY'}</span>
+          <span className={s.label}>{won ? 'WHAT WORKED' : 'WHAT BROKE · WHAT TO TRY'}</span>
           {resultLines(sc, snap).map((l) => (
             <div key={l} className={s.point}>
               <span className={s.arrow} aria-hidden>
@@ -362,24 +390,31 @@ export function Playground() {
             </div>
           ))}
         </div>
+        {!won && <p className={s.resultHint}>{h.text}</p>}
         <div className={s.resultBtns}>
-          {snap.goal.status === 'met' ? (
+          {won ? (
             <>
-              <button type="button" className={s.primary} onClick={() => setPicked(false)}>
-                Try another scenario
-              </button>
-              <button type="button" className={s.secondary} onClick={() => { setDismissed(true); dispatch({ type: 'play', playing: true }); }}>
+              <Button variant="primary" size="md" onClick={() => pick(next)}>
+                Next scenario <span className={s.mono}>→</span>
+              </Button>
+              <Button size="md" onClick={() => navigate('/')}>
+                Back to portfolio
+              </Button>
+              <Button variant="outline" size="md" onClick={() => { setDismissed(true); dispatch({ type: 'play', playing: true }); }}>
                 Keep playing
-              </button>
+              </Button>
             </>
           ) : (
             <>
-              <button type="button" className={s.primary} onClick={() => { setDismissed(false); reset(); }}>
+              <Button variant="primary" size="md" onClick={() => { setDismissed(false); reset(); }}>
                 Try again
-              </button>
-              <button type="button" className={s.secondary} onClick={() => setPicked(false)}>
+              </Button>
+              <Button size="md" onClick={toLanding}>
                 Try another scenario
-              </button>
+              </Button>
+              <Button variant="outline" size="md" onClick={() => navigate('/')}>
+                Back to portfolio
+              </Button>
             </>
           )}
         </div>
@@ -395,20 +430,20 @@ export function Playground() {
 
   if (mobile) {
     return (
-      <main id="main" className={s.mPage}>
-        <div className={s.mTop}>
-          <Link href="/" className={s.mBack}>
-            ← Portfolio
-          </Link>
-          <span className={s.mTitle}>
-            <span className={s.mTag}>{sc.tag}</span>
-            <span>{sc.title}</span>
-          </span>
-        </div>
+      <main id="main" className={s.mPage} data-landing={!picked}>
         {!picked ? (
           <Picker onPick={pick} mobile />
         ) : (
           <>
+            <div className={s.mTop}>
+              <Link href="/" className={s.mBack}>
+                ← Portfolio
+              </Link>
+              <span className={s.mTitle}>
+                <span className={s.mTag}>{sc.tag}</span>
+                <span>{sc.title}</span>
+              </span>
+            </div>
             <div className={s.mMetrics}>
               {ms.map((m) => (
                 <div key={m.label} className={s.mMetric}>
@@ -455,43 +490,41 @@ export function Playground() {
 
   return (
     <main id="main" className={s.page}>
-      <div className={s.scene} data-dim={!picked}>
+      <div className={s.scene} data-dim={!picked} data-win={won && ended}>
         <IsoScene graph={snap.graph} health={snap.health} out={snap.out} t={snap.t} selected={sel} onSelect={picked ? setSel : undefined} labels={picked} unit={48} label={`${sc.title}: system diagram. Select a block to tune it.`} />
       </div>
 
-      <header className={s.top}>
-        <Link href="/" className={s.back}>
-          <span>← Back to portfolio</span>
-          <Keycap2D>esc</Keycap2D>
-        </Link>
-        <div className={s.topMid}>
-          <span className={s.marker}>{'// 05 · PLAYGROUND'}</span>
-          <span className={s.topTitle}>{picked ? sc.title : 'Choose a scenario'}</span>
-        </div>
-        <div className={s.topRight}>
-          {picked && (
+      {picked && (
+        <header className={s.top}>
+          <Link href="/" className={s.back}>
+            <span>← Back to portfolio</span>
+            <Keycap2D>esc</Keycap2D>
+          </Link>
+          <div className={s.topMid}>
+            <span className={s.marker}>{'// PLAYGROUND'}</span>
+            <span className={s.topTitle}>{sc.title}</span>
+          </div>
+          <div className={s.topRight}>
             <div className={s.breakAnchor}>
               <button type="button" className={s.breakBtn} data-open={breakOpen} aria-haspopup="menu" aria-expanded={breakOpen} onClick={() => setBreakOpen((o) => !o)}>
                 <span className={s.dangerDot} aria-hidden />
                 Break something <span className={s.caret}>▾</span>
               </button>
-              {breakOpen && breakMenu}
+              {breakMenu}
             </div>
-          )}
-          {picked && (
             <button type="button" className={s.reset} onClick={() => { setSel(null); setDismissed(false); reset(); }}>
               Reset
             </button>
-          )}
-        </div>
-      </header>
+          </div>
+        </header>
+      )}
 
       {picked && (
         <Rail graph={snap.graph} dispatch={dispatch} onSelect={setSel} />
       )}
 
-      {picked && !sel && (
-        <aside className={s.side} aria-label="Goal and metrics">
+      {picked && (
+        <aside className={s.side} aria-label="Goal and metrics" data-hidden={!!sel} inert={!!sel}>
           {sc.goals.length > 0 && (
             <div className={s.goal}>
               <div className={s.rowBetween}>
@@ -522,7 +555,7 @@ export function Playground() {
             <div key={m.label} className={s.metric}>
               <span className={s.metricLabel}>{m.label}</span>
               <span className={s.sparkWrap} style={{ color: toneVar[m.tone] }} aria-hidden>
-                <svg width="92" height="30" viewBox="0 0 92 30">
+                <svg width="92" height="30" viewBox="0 0 92 30" focusable="false">
                   <path d={m.path} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </span>
@@ -537,7 +570,7 @@ export function Playground() {
           ))}
         </aside>
       )}
-      {picked && sel && <Inspector node={sel} st={snap} dispatch={dispatch} onClose={() => setSel(null)} />}
+      {picked && lastSel.current && <Inspector node={lastSel.current} open={!!sel} st={snap} dispatch={dispatch} onClose={() => setSel(null)} />}
 
       {picked && snap.incidents.length > 0 && (
         <div className={s.incidents} aria-label="Incident timeline">
@@ -580,12 +613,8 @@ export function Playground() {
         </div>
       )}
 
-      {!picked && (
-        <>
-          <div className={s.scrim} />
-          <Picker onPick={pick} mobile={false} />
-        </>
-      )}
+      <div className={s.scrim} data-open={!picked} />
+      <Picker onPick={pick} mobile={false} open={!picked} />
       {result}
       {live}
     </main>

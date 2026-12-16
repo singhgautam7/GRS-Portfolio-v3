@@ -3,7 +3,7 @@ import { matchIntent } from './match';
 import { answer, answerLayer1 } from './engine';
 import { buildContext } from './context';
 
-const ctx = buildContext(new Date('2026-06-22T12:00:00+05:30'));
+const ctx = buildContext(new Date('2027-03-10T12:00:00+05:30'));
 
 describe('matchIntent (Layer 1)', () => {
   const cases: Array<[string, string]> = [
@@ -193,6 +193,8 @@ describe('career / working-style / meta intents', () => {
     ['walk me through your career', 'career-journey'],
     ['how did you get into engineering?', 'career-journey'],
     ['how do you work?', 'working-style'],
+    ['what is your education?', 'education'],
+    ['where did you study?', 'education'],
     ['what is your engineering philosophy?', 'working-style'],
     ['how does this assistant work?', 'meta'],
     ['is this open source?', 'meta'],
@@ -229,6 +231,7 @@ describe('career / working-style / meta intents', () => {
       'how do you work?',
       'how does this assistant work?',
       'where are you based?',
+      'what is your education?',
     ];
     for (const q of queries) {
       const res = answerLayer1(q, ctx);

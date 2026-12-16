@@ -18,7 +18,7 @@ export default function ShortcutsSheet() {
           <span className={s.eyebrow}>{'// SHORTCUTS'}</span>
           <h2 className={s.h}>Keyboard shortcuts</h2>
         </div>
-        <button type="button" onClick={closeShortcuts} aria-label="Close" className={s.closeKey} style={{ padding: 0, background: 'none' }}>
+        <button type="button" onClick={closeShortcuts} aria-label="Close" className={s.closeKey}>
           <Keycap2D>esc</Keycap2D>
         </button>
       </div>

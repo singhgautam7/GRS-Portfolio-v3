@@ -145,7 +145,13 @@ function Particles({ segments, out, unit }: { segments: Segment[]; out: TickOut;
       root.appendChild(c);
       return c;
     });
-    let raf = 0;
+    let raf = 0, shown = 0, onScreen = false;
+    /** Skips unchanged writes: most particles only move. */
+    const set = (c: SVGCircleElement, k: 'fill' | 'opacity' | 'display', v: string) => {
+      if (c.dataset[k] === v) return;
+      c.dataset[k] = v;
+      c.style[k] = v;
+    };
     const t0 = performance.now();
     const frame = () => {
       raf = requestAnimationFrame(frame);
@@ -171,21 +177,27 @@ function Particles({ segments, out, unit }: { segments: Segment[]; out: TickOut;
           const c = pool[used++]!;
           c.setAttribute('cx', x.toFixed(1));
           c.setAttribute('cy', (y - 3).toFixed(1));
-          c.style.fill = col;
-          c.style.opacity = op.toFixed(2);
-          c.style.display = '';
+          set(c, 'fill', col);
+          set(c, 'opacity', op.toFixed(2));
+          set(c, 'display', '');
         }
       });
-      for (let i = used; i < MAX_PARTICLES; i++) pool[i]!.style.display = 'none';
+      for (let i = used; i < shown; i++) set(pool[i]!, 'display', 'none');
+      shown = used;
     };
-    raf = requestAnimationFrame(frame);
     const onVis = () => {
       cancelAnimationFrame(raf);
-      if (!document.hidden) raf = requestAnimationFrame(frame);
+      if (onScreen && !document.hidden) raf = requestAnimationFrame(frame);
     };
+    const io = new IntersectionObserver(([e]) => {
+      onScreen = !!e?.isIntersecting;
+      onVis();
+    });
+    io.observe(root.ownerSVGElement ?? root);
     document.addEventListener('visibilitychange', onVis);
     return () => {
       cancelAnimationFrame(raf);
+      io.disconnect();
       document.removeEventListener('visibilitychange', onVis);
       pool.forEach((c) => c.remove());
     };

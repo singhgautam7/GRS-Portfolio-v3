@@ -9,12 +9,12 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { usePrefs, setPrefs, getPrefs } from '../prefs';
 import { VARIANTS, variantMeta } from '../variants';
 import type { VariantId } from '../variants';
-import { DESKTOP_QUERY } from '../HeroKeyboard';
+import { webglOK } from '../media';
 import s from './selector.module.css';
 
-/** Prefetch a variant chunk on hover/focus (desktop only: phones never load three.js). */
+/** Prefetch a variant chunk on hover/focus (never with saveData or without WebGL). */
 function prefetch(id: VariantId) {
-  if (matchMedia(DESKTOP_QUERY).matches) void import('../core/loaders').then((m) => m.loadVariant(id));
+  if (webglOK()) void import('../core/loaders').then((m) => m.loadVariant(id));
 }
 /** Audio code is fetched ahead of the unmute click so the click itself can start the context. */
 const prefetchAudio = () => void import('@/audio/connect');
@@ -29,7 +29,7 @@ function SoundIcon({ on }: { on: boolean }) {
   );
 }
 
-/** Mute keycap. Muted by default; one nudge after the visitor's first real key press. */
+/** Mute keycap. One nudge after the visitor's first real key press. */
 function MuteKey({ big = false }: { big?: boolean }) {
   const { muted } = usePrefs();
   const [nudge, setNudge] = useState(false);
@@ -119,8 +119,8 @@ export function Selector() {
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={id}
-          aria-label={`Keyboard: ${meta.name}`}
-          title="Change keyboard"
+          aria-label={`Keyboard: ${meta.name} sound`}
+          title="Change keyboard and sound"
           onClick={() => setOpen((o) => !o)}
           onKeyDown={(e) => {
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -130,7 +130,9 @@ export function Selector() {
           }}
         >
           <Keycap2D size="chip">{meta.chip}</Keycap2D>
-          <span>{meta.name}</span>
+          <span>
+            {meta.name} <span className={s.kind}>sound</span>
+          </span>
           <ChevronUp size={12} strokeWidth={2.4} className={s.chev} data-open={open} />
         </button>
         {open && (
@@ -150,7 +152,7 @@ export function Selector() {
             }}
           >
             <div className={s.menuLabel} aria-hidden>
-              KEYBOARD
+              KEYBOARD AND SOUND
             </div>
             {VARIANTS.map((v, i) => {
               const on = v.id === variant;
@@ -194,17 +196,18 @@ export function MobileSelector() {
   return (
     <div className={s.mobile}>
       <div className={s.mobileRow}>
-        <button type="button" className={s.mobileTrigger} aria-haspopup="dialog" aria-label={`Keyboard: ${meta.name}`} onClick={() => setOpen(true)}>
+        <button type="button" className={s.mobileTrigger} aria-haspopup="dialog" aria-label={`Keyboard: ${meta.name} sound`} onClick={() => setOpen(true)}>
           <Keycap2D size="chip">{meta.chip}</Keycap2D>
-          <span className={s.grow}>{meta.name}</span>
+          <span className={s.grow}>
+            {meta.name} <span className={s.kind}>sound</span>
+          </span>
           <ChevronDown size={14} strokeWidth={2.4} className={s.chevMobile} />
         </button>
         <MuteKey big />
       </div>
-      <span className={s.mobileSub}>{meta.subtitle}</span>
       <Dialog open={open} onClose={() => setOpen(false)} label="Choose a keyboard" variant="sheet">
         <div role="radiogroup" aria-label="Keyboard" className={s.sheetList}>
-          <div className={s.menuLabel}>KEYBOARD</div>
+          <div className={s.menuLabel}>KEYBOARD AND SOUND</div>
           {VARIANTS.map((v) => {
             const on = v.id === variant;
             return (

@@ -6,17 +6,15 @@ range: 'Dec 2021 to Dec 2022'
 date: '2021-12-01'
 url: 'https://springml.com/'
 current: false
-stack: ['GCP', 'Flask', 'Terraform', 'GKE', 'Pub/Sub']
+stack: ['Python', 'Flask', 'GCP', 'Terraform', 'GKE', 'Pub/Sub']
 points:
-  - 'Devoted expertise to the management of GCP resources.'
-  - 'Developed REST APIs on Flask, deploying them seamlessly on GCP, establishing CI/CD pipelines utilizing Google Cloud Build and GitHub Actions.'
-  - 'Leveraged Terraform for Infrastructure as Code to efficiently manage cloud resources.'
-  - 'Implemented event-driven architecture using Google Cloud Pub/Sub for message delivery, integrating with Twilio Voice API to create a scalable, real-time call queue system.'
-  - 'Utilized Google Kubernetes Engine (GKE) to deploy and manage containerized applications for multiple client projects and proof-of-concepts.'
-  - 'Took advantage of various Google Cloud services, including Cloud Run, Cloud Functions, Cloud SQL, Secret Manager, Pub/Sub, Cloud Storage, Docker and Google Kubernetes Engine for multiple projects and proof of concepts.'
+  - 'Built Flask REST APIs and deployed them to Cloud Run, with CI/CD on Google Cloud Build and GitHub Actions.'
+  - 'Built an event-driven call queue with Pub/Sub and the Twilio Voice API that handled live language interpretation for more than 10,000 calls a month.'
+  - 'Deployed and ran containerized applications on GKE for multiple clients, along with Cloud Run, Cloud Functions, Cloud SQL and Secret Manager.'
+  - 'Managed infrastructure as code with Terraform, cutting the time to set up a new environment from days to under an hour.'
 timeline: true
 major: true
 ---
 
-Built GCP data systems, Terraform IaC and event-driven Pub/Sub pipelines as a
-Data Engineer at SpringML.
+Built GCP data systems, Terraform infrastructure and event-driven Pub/Sub
+pipelines as a Data Engineer at SpringML.

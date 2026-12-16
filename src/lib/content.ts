@@ -63,3 +63,30 @@ export function postNeighbours(slug: string): { prev?: Post; next?: Post } {
   if (i === -1) return {};
   return { next: i > 0 ? posts[i - 1] : undefined, prev: posts[i + 1] };
 }
+
+/** The project after this one in newest-first order, wrapping round to the newest. */
+export function nextProject(slug: string): Project {
+  const i = projects.findIndex((p) => p.slug === slug);
+  return projects[(i + 1) % projects.length]!;
+}
+
+/** Up to `limit` other projects sharing the most tech (ties keep newest first). */
+export function relatedProjects(project: Project, limit = 3): Project[] {
+  const shared = (p: Project) => p.tech.filter((t) => project.tech.includes(t)).length;
+  return projects
+    .filter((p) => p.slug !== project.slug && shared(p) > 0)
+    .sort((a, b) => shared(b) - shared(a))
+    .slice(0, limit);
+}
+
+/** The post written about a project, by slug convention (`<project>-case-study`). */
+export function caseStudyFor(project: Project): Post | undefined {
+  return posts.find((p) => p.slug.startsWith(`${project.slug}-`));
+}
+
+/** The project a post is about, by the same convention. Longest slug wins. */
+export function projectForPost(post: Post): Project | undefined {
+  return [...projects]
+    .sort((a, b) => b.slug.length - a.slug.length)
+    .find((p) => post.slug.startsWith(`${p.slug}-`));
+}

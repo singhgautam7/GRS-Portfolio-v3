@@ -12,15 +12,17 @@ import s from './playground.module.css';
  */
 export function Rail({ graph, dispatch, onSelect }: { graph: Graph; dispatch: (a: Action) => void; onSelect: (n: SceneNode) => void }) {
   const [hover, setHover] = useState<{ k: string; top: number } | null>(null);
+  const [open, setOpen] = useState(false); // the tip stays mounted after hover ends so it can ease out
   const nav = useRef<HTMLElement>(null);
   const tipId = useId();
   const show = (k: string, el: HTMLElement) => {
     const r = el.getBoundingClientRect(), n = nav.current?.getBoundingClientRect();
     setHover({ k, top: r.top - (n?.top ?? 0) + r.height / 2 });
+    setOpen(true);
   };
   const tip = hover ? railInfo(hover.k, graph).tip : null;
   return (
-    <nav ref={nav} className={s.rail} aria-label="Components" onPointerLeave={() => setHover(null)}>
+    <nav ref={nav} className={s.rail} aria-label="Components" onPointerLeave={() => setOpen(false)}>
       {RAIL_GROUPS.map((g) => (
         <div key={g.t} className={s.railGroup}>
           <span className={s.railTitle}>{g.t}</span>
@@ -34,11 +36,11 @@ export function Rail({ graph, dispatch, onSelect }: { graph: Graph; dispatch: (a
                   className={s.railKey}
                   data-state={info.state}
                   aria-label={name}
-                  aria-describedby={hover?.k === k ? tipId : undefined}
+                  aria-describedby={open && hover?.k === k ? tipId : undefined}
                   aria-disabled={info.state === 'soon' || undefined}
                   onPointerEnter={(e) => show(k, e.currentTarget)}
                   onFocus={(e) => show(k, e.currentTarget)}
-                  onBlur={() => setHover(null)}
+                  onBlur={() => setOpen(false)}
                   onClick={() => {
                     info.actions.forEach(dispatch);
                     if (info.select) onSelect(info.select);
@@ -54,7 +56,7 @@ export function Rail({ graph, dispatch, onSelect }: { graph: Graph; dispatch: (a
       ))}
       <span className={s.railNote}>tap to add</span>
       {hover && tip && (
-        <span id={tipId} role="tooltip" className={s.railTip} style={{ top: hover.top }}>
+        <span id={tipId} role="tooltip" className={s.railTip} data-open={open} style={{ top: hover.top }}>
           {tip}
         </span>
       )}

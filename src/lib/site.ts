@@ -10,20 +10,19 @@ export const SITE = {
   domain: 'singhgautam.com',
   url: 'https://singhgautam.com',
   email: 'gautamsingh1997@gmail.com',
-  role: 'Senior software engineer in backend, cloud infrastructure & AI systems.',
+  role: 'Senior software engineer in backend and cloud infrastructure.',
   /** Hero status pill (design copy). */
   headline: 'Senior Software Engineer · HashiCorp (IBM)',
   description:
-    'Gautam Rajeev Singh, senior software engineer at HashiCorp (IBM). Backend, cloud infrastructure and systems that stay up: Go, Kubernetes and Terraform, plus local-first apps.',
+    'Gautam Rajeev Singh, senior software engineer at HashiCorp (IBM). Backend and cloud infrastructure with Python, Go, Kubernetes and Terraform, plus local-first apps.',
   /**
-   * Experience start constant: 13 Jan 2019, 9:00 AM IST. All experience math
+   * Experience start constant: 1 Oct 2019, 9:00 AM IST: the first engineering role
+   * (the sales role before it is not counted, same as the resume). All experience math
    * (years, precise mode) derives from this. Bumping it shifts every derived
    * number across the site.
    */
-  experienceStart: '2019-01-13T09:00:00+05:30',
-  // Resume is a user-initiated navigation to a static asset, not a runtime fetch.
-  resumeUrl:
-    'https://github.com/singhgautam7/singhgautam7/raw/main/assets/GRS_resume.docx',
+  experienceStart: '2019-10-01T09:00:00+05:30',
+  resumeUrl: '/Gautam-Rajeev-Singh-Resume.pdf',
 } as const;
 
 export interface SocialLink {
@@ -41,13 +40,13 @@ export const SOCIALS: SocialLink[] = [
 
 /** Grouped skills shown in the Skills section and in Ask about me answers. */
 export const SKILL_GROUPS = [
-  { label: 'BACKEND', items: ['Go', 'Python', 'Django', 'Flask', 'DRF'] },
+  { label: 'BACKEND', items: ['Python', 'Go', 'Django', 'Flask', 'DRF', 'PySpark'] },
   {
     label: 'DEVOPS / CLOUD',
-    items: ['Kubernetes', 'Terraform', 'AWS', 'GCP', 'Azure', 'Docker'],
+    items: ['Kubernetes', 'Terraform', 'AWS', 'GCP', 'Azure', 'Docker', 'Datadog'],
   },
   { label: 'FRONTEND', items: ['Next.js', 'React', 'Redux Toolkit', 'TypeScript'] },
-  { label: 'DATABASES', items: ['SQL', 'Redis', 'MongoDB', 'Firestore'] },
+  { label: 'DATABASES', items: ['PostgreSQL', 'Redis', 'MongoDB', 'Firestore'] },
 ] as const;
 
 /**

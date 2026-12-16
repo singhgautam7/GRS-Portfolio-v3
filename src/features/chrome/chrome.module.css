@@ -1,24 +1,103 @@
 /* Top bar, mode switch, footer, toast (design 2a top bar + footer, 4a mobile top bar). */
 
+.sentinel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 8px;
+  pointer-events: none;
+}
 .bar {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: var(--z-chrome);
-  height: 68px;
-  padding: 0 40px 0 48px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
+  height: var(--bar-height);
+  box-sizing: border-box;
+  view-transition-name: top-bar;
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    backdrop-filter var(--dur-base) var(--ease-out);
 }
 .bar[data-overlay='true'] {
-  position: absolute;
+  position: fixed;
   left: 0;
   right: 0;
   top: 0;
-  height: 76px;
-  padding: 0 48px 0 56px;
-  border-bottom: none;
   z-index: 30;
+}
+.bar[data-stuck='true'] {
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom-color: var(--line);
+}
+.inner {
+  box-sizing: border-box;
+  height: 100%;
+  max-width: calc(var(--page-width) + 2 * var(--page-gutter));
+  margin: 0 auto;
+  padding: 0 var(--page-gutter);
+  display: flex;
+  align-items: center;
+  gap: var(--s-6);
+}
+
+/* primary links with a keycap-like pill that slides to the active one */
+.nav {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.navLink {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-press);
+}
+.navLink:hover {
+  color: var(--ink);
+}
+.navLink:active {
+  transform: translateY(var(--key-travel));
+  transition-duration: var(--dur-instant);
+}
+.navLink[aria-current='page'] {
+  color: var(--ink);
+}
+.pill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 34px;
+  margin-top: -17px;
+  border-radius: var(--r-md);
+  background: var(--cap-ui-bg);
+  box-shadow: var(--cap-ui-raised);
+  opacity: 0;
+  pointer-events: none;
+}
+.pill[data-visible='true'] {
+  opacity: 1;
+}
+.nav[data-animate='true'] .pill {
+  transition:
+    transform var(--dur-slow) var(--ease-spring),
+    width var(--dur-slow) var(--ease-spring),
+    opacity var(--dur-base) var(--ease-out);
 }
 .brand {
   display: flex;
@@ -51,6 +130,7 @@
   display: none;
 }
 .actions {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -71,6 +151,26 @@
 .keys {
   display: flex;
   gap: 3px;
+}
+.searchIcon {
+  display: block;
+}
+/* Narrow desktops: the search pill shrinks to an icon so the bar never wraps. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .search {
+    width: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+  .searchLabel,
+  .keys {
+    display: none;
+  }
+}
+@media (min-width: 1280px) {
+  .searchIcon {
+    display: none;
+  }
 }
 .iconBtn {
   display: none;
@@ -125,7 +225,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: color 240ms;
+  transition: color var(--dur-base);
 }
 .modeBtn[aria-checked='true'] {
   color: var(--ink);
@@ -141,13 +241,36 @@
   transform: rotate(40deg) scale(0.8);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .thumb,
+  .modeBtn,
+  .modeIcon,
+  .navLink,
+  .nav[data-animate='true'] .pill {
+    transition: none;
+  }
+  .modeBtn[data-kind][aria-checked='false'] .modeIcon {
+    transform: none;
+  }
+}
+
 @media (max-width: 1023px), (hover: none) and (pointer: coarse) {
   .bar,
   .bar[data-overlay='true'] {
     position: relative;
     height: 56px;
+    view-transition-name: none;
+  }
+  .bar[data-stuck='true'] {
+    background: none;
+    backdrop-filter: none;
+    border-bottom-color: transparent;
+  }
+  .inner {
     padding: 0 18px 0 22px;
-    border-bottom: none;
+  }
+  .nav {
+    display: none;
   }
   .wordmark {
     font-size: 18px;
@@ -160,7 +283,7 @@
   }
   .search,
   .mode,
-  .resume {
+  .actions .resume {
     display: none;
   }
   .iconBtn {
@@ -171,16 +294,108 @@
   }
 }
 
+/* ---------- mobile tab bar ---------- */
+.tabbar {
+  display: none;
+}
+:global(html):has(.tabbar) {
+  --tabbar-height: 0px;
+}
+/* Inside a playground scenario the scene has its own header (set by Playground.tsx). */
+:global(html[data-scene]) :is(.bar, .tabbar) {
+  display: none;
+}
+@media (max-width: 1023px), (hover: none) and (pointer: coarse) {
+  :global(html:not([data-scene])):has(.tabbar) {
+    --tabbar-height: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-chrome);
+    box-sizing: border-box;
+    height: var(--tabbar-height);
+    padding: var(--s-2) var(--s-2) calc(var(--s-2) + env(safe-area-inset-bottom, 0px));
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: var(--s-1);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(14px) saturate(1.2);
+    border-top: 1px solid var(--line);
+    view-transition-name: tab-bar;
+  }
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s-1);
+    min-height: 44px;
+    border-radius: var(--r-md);
+    background: var(--cap-ui-bg);
+    color: var(--ink-2);
+    box-shadow: var(--cap-ui-raised);
+    font-size: var(--fs-micro);
+    font-weight: var(--fw-medium);
+    text-decoration: none;
+    transition:
+      transform var(--dur-fast) var(--ease-press),
+      box-shadow var(--dur-fast) var(--ease-press),
+      color var(--dur-fast) var(--ease-out);
+  }
+  .tab:active {
+    transform: translateY(var(--key-travel));
+    box-shadow: var(--cap-ui-pressed);
+    transition-duration: var(--dur-instant);
+  }
+  .tab[aria-current='page'] {
+    transform: translateY(1px);
+    background: var(--surface-2);
+    color: var(--accent-text);
+    box-shadow: var(--cap-ui-pressed);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}
+
 /* ---------- footer ---------- */
 .footer {
   margin-top: 120px;
   border-top: 1px solid var(--line-2);
-  padding: 34px 130px 36px;
+}
+.footInner {
+  box-sizing: border-box;
+  max-width: calc(var(--page-width) + 2 * var(--page-gutter));
+  margin: 0 auto;
+  padding: 34px var(--page-gutter) 36px;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 32px;
+  gap: var(--s-8);
   flex-wrap: wrap;
+}
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 280px;
+  gap: 0 var(--s-4);
+}
+.pageLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.pageLink:hover {
+  color: var(--ink);
 }
 .footCol {
   display: flex;
@@ -253,13 +468,18 @@
   border-radius: 50%;
   background: var(--ok);
 }
-@media (max-width: 1023px) {
+@media (max-width: 1023px), (hover: none) and (pointer: coarse) {
   .footer {
-    padding: 28px 22px 40px;
     margin-top: 80px;
+  }
+  .footInner {
+    padding-block: 28px calc(40px + var(--tabbar-height, 0px));
   }
   .footCol[data-end='true'] {
     align-items: flex-start;
+  }
+  .pageLink {
+    min-height: 44px;
   }
 }
 
@@ -267,8 +487,8 @@
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 28px;
-  transform: translateX(-50%);
+  bottom: calc(28px + var(--tabbar-height, 0px));
+  transform: translate(-50%, 0);
   z-index: var(--z-toast);
   display: flex;
   align-items: center;
@@ -281,4 +501,27 @@
   font-size: var(--fs-label);
   box-shadow: var(--shadow-2);
   white-space: nowrap;
+  opacity: 1;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out),
+    visibility 0s linear;
+}
+.toast[data-open='false'] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, 8px);
+  transition-delay: 0s, 0s, var(--dur-base);
+}
+@starting-style {
+  .toast[data-open='true'] {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
 }

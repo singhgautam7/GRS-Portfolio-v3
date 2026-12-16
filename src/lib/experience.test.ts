@@ -6,12 +6,12 @@ import {
   preciseExperienceSentence,
 } from './experience';
 
-// Start constant is 2019-01-13T09:00:00+05:30.
+// Start constant is 2019-10-01T09:00:00+05:30.
 const at = (iso: string) => new Date(iso);
 
 describe('experienceYears', () => {
-  it('is ~7.44 years on 2026-06-22', () => {
-    const y = experienceYears(at('2026-06-22T12:00:00+05:30'));
+  it('is ~7.44 years on 2027-03-10', () => {
+    const y = experienceYears(at('2027-03-10T12:00:00+05:30'));
     expect(y).toBeGreaterThan(7.4);
     expect(y).toBeLessThan(7.5);
   });
@@ -19,19 +19,19 @@ describe('experienceYears', () => {
 
 describe('experienceLabel', () => {
   it('floors to the nearest half year with a +', () => {
-    expect(experienceLabel(at('2026-06-22T12:00:00+05:30'))).toBe('7+');
+    expect(experienceLabel(at('2027-03-10T12:00:00+05:30'))).toBe('7+');
   });
   it('shows 7.5+ once past seven and a half years', () => {
-    expect(experienceLabel(at('2026-09-01T12:00:00+05:30'))).toBe('7.5+');
+    expect(experienceLabel(at('2027-05-20T12:00:00+05:30'))).toBe('7.5+');
   });
   it('shows whole numbers without a decimal', () => {
-    expect(experienceLabel(at('2027-02-01T12:00:00+05:30'))).toBe('8+');
+    expect(experienceLabel(at('2027-11-01T12:00:00+05:30'))).toBe('8+');
   });
 });
 
 describe('preciseExperience', () => {
   it('breaks down years/months/days without negative carries', () => {
-    const p = preciseExperience(at('2026-06-22T12:00:00+05:30'));
+    const p = preciseExperience(at('2027-03-10T12:00:00+05:30'));
     expect(p.years).toBe(7);
     expect(p.months).toBeGreaterThanOrEqual(0);
     expect(p.months).toBeLessThan(12);
@@ -40,7 +40,7 @@ describe('preciseExperience', () => {
   });
 
   it('produces a readable sentence', () => {
-    const s = preciseExperienceSentence(at('2026-06-22T12:00:00+05:30'));
+    const s = preciseExperienceSentence(at('2027-03-10T12:00:00+05:30'));
     expect(s).toContain('7 years');
     expect(s).toContain('and');
   });

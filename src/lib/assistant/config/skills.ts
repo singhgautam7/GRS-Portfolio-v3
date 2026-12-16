@@ -3,9 +3,9 @@
  *
  * This is the single source of truth for the assistant's tech-experience
  * answers ("do you know Go?", "what's your experience with Kubernetes?"). Each
- * entry is hand-written and TRUE: the assistant never fabricates depth it does
- * not have. To teach a new skill, add an entry to `SKILLS`. To have the
- * assistant be honest about something Gautam does NOT specialize in, add it to
+ * entry is hand-written and TRUE: the answers never claim depth
+ * that Gautam does not have. To teach a new skill, add an entry to `SKILLS`. To have the
+ * answers be honest about something Gautam does NOT specialize in, add it to
  * `NOT_CORE` (it gets a polite "not my core stack" answer instead of a guess).
  *
  * Copy rule: first person, warm, no em or en dashes.
@@ -30,9 +30,9 @@ export const SKILLS: SkillEntry[] = [
     id: 'go',
     label: 'Go',
     aliases: ['go', 'golang', 'go lang'],
-    level: 'core',
+    level: 'strong',
     blurb:
-      "Go is my daily driver at HashiCorp: I write the modules and Cadence workflows behind high-availability HVD clusters. It's the language I reach for when something has to be reliable and fast.",
+      "Go is what I write at HashiCorp today: new modules, bug fixes and Cadence workflows for Vault Dedicated clusters, plus Go and Bash automation that cut cloud costs by about 30%. Python is still my primary language, and Go is my second.",
   },
   {
     id: 'python',
@@ -40,7 +40,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['python', 'py'],
     level: 'core',
     blurb:
-      "Python is where I have the most mileage: Django and Flask backends across HSBC, Fractal and SpringML, plus a handful of utilities I published to PyPI. It's my go-to for data work and quick services.",
+      "Python is my primary language and where I have the most mileage: Django and Flask backends at CodeNicely, SpringML and Fractal, PySpark pipelines, risk models at HSBC, and a handful of utilities I published to PyPI.",
   },
   {
     id: 'django',
@@ -48,7 +48,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['django', 'drf', 'django rest', 'django rest framework'],
     level: 'core',
     blurb:
-      'I have shipped production Django and Django REST Framework APIs for years, including data-heavy services at Fractal and SpringML. Comfortable from models and migrations to DRF serializers and auth.',
+      'I have shipped production Django and Django REST Framework APIs for years. At CodeNicely I led a team of 4 building DRF backends, including HealthPotli, which serves 50k+ users, and at Fractal I built Django services for client projects.',
   },
   {
     id: 'flask',
@@ -56,16 +56,16 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['flask'],
     level: 'strong',
     blurb:
-      'I reach for Flask when I want something lean: small services and internal tools where Django would be too much. Used it in production alongside heavier Django systems.',
+      'I reach for Flask when I want something lean. At SpringML I built REST APIs on Flask and deployed them to Cloud Run, and at Fractal I used Flask and Django to ship client APIs about 25% faster through reusable service patterns.',
   },
   // ----- devops / cloud -----
   {
     id: 'kubernetes',
     label: 'Kubernetes',
     aliases: ['kubernetes', 'k8s', 'kube'],
-    level: 'core',
+    level: 'strong',
     blurb:
-      'Kubernetes is core to my day job: I run and automate HA cluster infrastructure on it at HashiCorp across AWS and Azure. Comfortable with the operational side, not just the YAML.',
+      'Kubernetes has run through my last few jobs: microservices on AKS at Fractal, containerized apps on GKE at SpringML, and now Terraform and Kubernetes automation at HashiCorp that cut manual intervention by about 50%.',
   },
   {
     id: 'terraform',
@@ -73,7 +73,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['terraform', 'iac', 'infrastructure as code'],
     level: 'core',
     blurb:
-      "Terraform is how I keep infrastructure boring and repeatable. I automate cloud provisioning and ops with it daily, and I have written enough custom modules to have opinions. I even wrote a learning project around Go and Terraform.",
+      "Terraform is how I keep infrastructure boring and repeatable. At SpringML it cut provisioning time for new environments from days to under an hour, and I use it at HashiCorp to automate operations. I also published a set of reusable Terraform modules for GCP.",
   },
   {
     id: 'aws',
@@ -81,7 +81,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['aws', 'amazon web services'],
     level: 'strong',
     blurb:
-      'I run production workloads on AWS at HashiCorp, mostly the compute, networking and IAM surface around our clusters, with a side habit of trimming cloud cost through IAM-driven automation.',
+      'I use AWS at HashiCorp for the clusters I support, and my IAM-based cleanup automation for stale S3 storage and unused IAM resources cut cloud costs by about 30%. Earlier, at CodeNicely, I ran HealthPotli on EC2 and S3 and automated EC2 auto-scaling.',
   },
   {
     id: 'gcp',
@@ -89,7 +89,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['gcp', 'google cloud', 'google cloud platform'],
     level: 'strong',
     blurb:
-      'I have built and shipped on GCP, including custom IAM roles and Terraform-managed setups. A good chunk of my earlier data and backend work lived on Google Cloud.',
+      'I have built and shipped on GCP: Cloud Run, GKE, Pub/Sub, Cloud Functions, Cloud SQL and Cloud Build at SpringML. I hold the Professional Data Engineer certification, and I wrote a tool for managing custom IAM roles.',
   },
   {
     id: 'azure',
@@ -97,7 +97,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['azure', 'microsoft azure'],
     level: 'working',
     blurb:
-      'I operate cluster infrastructure across Azure as well as AWS at HashiCorp, so I am comfortable working multi-cloud rather than treating one provider as special.',
+      'I handle on-call for clusters on Azure as well as AWS at HashiCorp. At Fractal I ran microservices on AKS, built PySpark pipelines on Databricks and deployed with Azure DevOps.',
   },
   {
     id: 'docker',
@@ -105,7 +105,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['docker', 'containers', 'containerization'],
     level: 'core',
     blurb:
-      'Containers are second nature: I package services with Docker and run them on Kubernetes day to day. Multi-stage builds, slim images, the usual care.',
+      'Containers are second nature. I package services with Docker and run them on Kubernetes (AKS and GKE) for client projects.',
   },
   // ----- frontend -----
   {
@@ -114,7 +114,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['next.js', 'nextjs', 'next js'],
     level: 'strong',
     blurb:
-      "Next.js is my front-of-house for side projects, including this site and my local-first AI apps. I lean on the App Router and static export to keep things fast and zero-cost to host.",
+      "Next.js is my choice for side projects, including this site and AI Reader. I use the App Router and static export to keep things fast and free to host.",
   },
   {
     id: 'react',
@@ -122,7 +122,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['react', 'react.js', 'reactjs'],
     level: 'strong',
     blurb:
-      'I build interfaces in React and TypeScript for my projects, from this portfolio to AI Reader. Comfortable with hooks, state, and keeping components honest.',
+      'I build interfaces in React and TypeScript, from this portfolio to AI Reader. At Fractal I built React and Redux Toolkit components for data-heavy dashboards used by the global operations team at Procter & Gamble.',
   },
   {
     id: 'typescript',
@@ -130,7 +130,15 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['typescript', 'ts'],
     level: 'strong',
     blurb:
-      'I write my frontend and tooling in strict TypeScript. I like the safety net, and it pairs well with the kind of static, no-surprises sites I enjoy building.',
+      'I write my frontend and tooling in strict TypeScript. I like the safety net, and it suits the static, predictable sites I enjoy building.',
+  },
+  {
+    id: 'pyspark',
+    label: 'PySpark',
+    aliases: ['pyspark', 'spark', 'databricks'],
+    level: 'strong',
+    blurb:
+      'At Fractal I built PySpark pipelines on Azure Databricks for high-volume stream processing from SAP databases, which cut data transformation time by about 35%.',
   },
   // ----- databases -----
   {
@@ -139,7 +147,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['sql', 'postgres', 'postgresql', 'mysql', 'relational'],
     level: 'core',
     blurb:
-      'SQL has been a constant: schema design, queries and tuning behind the Django and data services I have shipped. I am comfortable reasoning about indexes and query plans, not just writing selects.',
+      'SQL has been a constant. PostgreSQL is my main database behind the Django and Flask services I have shipped.',
   },
   {
     id: 'redis',
@@ -147,7 +155,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['redis', 'cache', 'caching'],
     level: 'strong',
     blurb:
-      'I use Redis for caching, queues and the occasional rate limiter. Handy whenever a service needs to be fast or needs a lightweight coordination layer.',
+      'I use Redis for caching. It is handy whenever a service needs to be fast, and caching with autoscaling kept HealthPotli up under peak load.',
   },
   {
     id: 'mongodb',
@@ -155,7 +163,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['mongodb', 'mongo', 'nosql'],
     level: 'working',
     blurb:
-      'I have used MongoDB where a flexible document model fit better than a relational schema, mostly in earlier product work.',
+      'I have used MongoDB where a flexible document model fit better than a relational schema.',
   },
   {
     id: 'firestore',
@@ -163,16 +171,16 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['firestore', 'firebase'],
     level: 'working',
     blurb:
-      'Firestore backs a couple of my mobile side projects, where its realtime sync and zero-ops nature let me ship without running a backend.',
+      'I have used Firebase for mobile side projects such as QuizUp, where realtime sync and zero operations let me ship without running a backend.',
   },
   // ----- practices / domains -----
   {
     id: 'ai',
     label: 'AI systems',
     aliases: ['ai', 'rag', 'llm', 'llms', 'agents', 'agent memory', 'machine learning', 'ml'],
-    level: 'strong',
+    level: 'working',
     blurb:
-      'My current obsession is practical, local-first AI: high-performance RAG pipelines, agent memory, and on-device inference. AI Reader and this very assistant are both examples, no server and no API key in sight.',
+      'AI is a growing interest rather than my day job. In personal projects I build with LLM APIs, prompt design and voice interfaces, and I am learning RAG patterns and agent architectures. AI Reader is the best example.',
   },
   {
     id: 'cicd',
@@ -180,7 +188,7 @@ export const SKILLS: SkillEntry[] = [
     aliases: ['ci/cd', 'cicd', 'ci cd', 'github actions', 'pipelines', 'devops'],
     level: 'strong',
     blurb:
-      'I treat delivery as part of the product: automated pipelines, repeatable builds, and deploys that do not page me at 3am. Boring releases are the goal.',
+      'I treat delivery as part of the product. I have set up pipelines with GitHub Actions, Google Cloud Build and Azure DevOps, aiming for repeatable builds and deploys that do not page me at 3am.',
   },
 ];
 

@@ -1,5 +1,5 @@
 /* singhgautam.com v3 — design tokens
-   Two modes only: [data-theme="light"] (warm ceramic + signal orange) and [data-theme="dark"] (graphite + neon phosphor green).
+   Two modes only: [data-theme="light"] (warm ceramic + signal orange) and [data-theme="dark"] (violet-black + neon violet; the owner replaced the handoff's neon green).
    Keyboard variants: [data-kb="thk|tik|clk|pop|pew|8bt"] on the keyboard element (or any container) re-skins the --kb-* tokens.
    Live keys (Esc, Enter, bound shortcuts, reveal + chord highlights) always use --kb-cap-accent = --accent in every variant.
 
@@ -67,27 +67,27 @@
   --kb-shadow-opacity: .2; --kb-contact-opacity: .26; --kb-env: .9; --kb-metalness: .55; --kb-roughness: .42;
 }
 
-/* ---------- DARK · graphite + neon phosphor green ---------- */
+/* ---------- DARK · violet-black + neon violet (cyberpunk) ---------- */
 [data-theme="dark"] {
-  --bg: #0A0C0D; --surface: #121517; --surface-2: #1A1E21; --surface-sunk: #060708;
-  --line: rgba(200, 236, 214, .08); --line-2: rgba(200, 236, 214, .15);
-  --ink: #E6EEEA; --ink-2: #A3B0AA; --ink-3: #7C8983;
-  --accent: #3DFF8A; --accent-ink: #03140A; --accent-text: #5CFF9E; --accent-soft: rgba(61, 255, 138, .15);
+  --bg: #0B0912; --surface: #13101D; --surface-2: #1C1829; --surface-sunk: #07050C;
+  --line: rgba(214, 196, 255, .08); --line-2: rgba(214, 196, 255, .15);
+  --ink: #ECE8F7; --ink-2: #AEA6C2; --ink-3: #877F9C;
+  --accent: #B15CFF; --accent-ink: #12031F; --accent-text: #C990FF; --accent-soft: rgba(177, 92, 255, .16);
   --ok: #52D98C; --warn: #F2B84B; --danger: #FF6464;
   --scrim: rgba(0, 0, 0, .55);
   --shadow-1: 0 1px 2px rgba(0,0,0,.5), 0 8px 18px -8px rgba(0,0,0,.7);
   --shadow-2: 0 2px 4px rgba(0,0,0,.4), 0 20px 44px -16px rgba(0,0,0,.8);
   --shadow-overlay: 0 1px 0 rgba(255,255,255,.04) inset, 0 40px 100px -30px rgba(0,0,0,.9);
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
-  --cap-ui-bg: #1C2124; --cap-ui-ink: #CFDAD4;
-  --cap-ui-shadow: inset 0 0 0 1px rgba(200,236,214,.09), inset 0 -2px 0 rgba(0,0,0,.5), 0 1px 1px rgba(0,0,0,.5);
-  --cap-ui-pressed: inset 0 2px 4px rgba(0,0,0,.6), inset 0 0 0 1px rgba(200,236,214,.12);
+  --cap-ui-bg: #1F1A2C; --cap-ui-ink: #D9D0EC;
+  --cap-ui-shadow: inset 0 0 0 1px rgba(214,196,255,.09), inset 0 -2px 0 rgba(0,0,0,.5), 0 1px 1px rgba(0,0,0,.5);
+  --cap-ui-pressed: inset 0 2px 4px rgba(0,0,0,.6), inset 0 0 0 1px rgba(214,196,255,.12);
 
-  --kb-case: #262B2E; --kb-plate: #0C0F10;
-  --kb-cap: #1D2225; --kb-cap-mod: #161A1C; --kb-cap-accent: var(--accent);
-  --kb-cap-2: #1D2225; --kb-cap-3: #1D2225; --kb-cap-4: #1D2225;
-  --kb-legend: #D2DEDA; --kb-legend-mod: #93A29C; --kb-legend-accent: var(--accent-ink);
-  --kb-metal: #3A4044; --kb-trim: #2E3438; --kb-glass: #22282B; --kb-paper: #F3EFE6;
+  --kb-case: #2A2438; --kb-plate: #0E0B16;
+  --kb-cap: #201B2D; --kb-cap-mod: #181423; --kb-cap-accent: var(--accent);
+  --kb-cap-2: #201B2D; --kb-cap-3: #201B2D; --kb-cap-4: #201B2D;
+  --kb-legend: #DCD3EF; --kb-legend-mod: #9E94B5; --kb-legend-accent: var(--accent-ink);
+  --kb-metal: #423A55; --kb-trim: #332C44; --kb-glass: #262036; --kb-paper: #F3EFE6;
   --kb-glow-mode: additive; --kb-glow-strength: .95; --kb-emissive: .3; --kb-dim: .45;
   --kb-shadow-opacity: .6; --kb-contact-opacity: .75; --kb-env: .5; --kb-metalness: .65; --kb-roughness: .38;
 }
@@ -166,6 +166,15 @@
   --kb-ink: #2B2723;         /* typewriter ribbon ink on the paper */
   --kb-void: #0A0A0A;        /* Bullet side port, Arcade coin slot */
   --kb-marquee-bg: #060607;  /* Arcade pixel marquee */
+  /* Page shell shared by every route (1180 is the landing's content width at 1440). */
+  --page-width: 1180px;
+  --page-gutter: clamp(20px, 4vw, 40px);
+  --bar-height: 64px;
+  /* Key-press motion for buttons and cards. */
+  --key-rise: -2px;
+  --key-travel: 2px;
+  --key-edge: 0 3px 0 var(--line-2);
+  --stagger-item: 45ms;
 }
 /* AA text on surfaces for the ok green (design --ok is 3.7:1 on light surfaces; fill use only). */
 :root, [data-theme="light"] { --ok-text: #237049; }

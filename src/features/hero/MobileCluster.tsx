@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Download } from 'lucide-react';
 import { getInput } from '@/input';
-import { SITE } from '@/lib/site';
 import { usePrefs } from '@/features/keyboards/prefs';
+import { layoutPad } from '@/features/keyboards/core/layouts';
+import { PlaygroundLink } from './PlaygroundLink';
 import s from './hero.module.css';
 
 /** Presses go through the input layer as pointer input (sound when unmuted, never shortcuts). */
@@ -17,43 +17,51 @@ function press(code: string, key: string) {
   };
 }
 
-function Key({ href, cls, code, k, children, external }: { href: string; cls: string; code: string; k: string; children: ReactNode; external?: boolean }) {
-  return external ? (
-    <a href={href} className={cls} {...press(code, k)}>
-      {children}
-    </a>
-  ) : (
-    <Link href={href} className={cls} {...press(code, k)}>
-      {children}
-    </Link>
-  );
-}
+/** Accessible name and target of each pad key (the same actions PadKeyboard runs for taps). */
+const KEYS: Record<string, { label: string; href: string }> = {
+  KeyP: { label: 'Projects', href: '/projects/' },
+  KeyE: { label: 'Experience', href: '/timeline/' },
+  KeyW: { label: 'Writing', href: '/blog/' },
+  KeyA: { label: 'Ask me', href: '/askme/' },
+  KeyR: { label: 'Resume', href: '/resume/' },
+  KeyC: { label: 'Contact', href: '/#contact' },
+  Enter: { label: 'Open the playground', href: '/playground' },
+};
 
 /**
- * Mobile hero (4a / 7e): oversized keycaps that act as buttons, styled in the active keyboard's
- * look through [data-kb] (pure CSS, no three.js on phones).
+ * Mobile keypad, CSS version (4a / 7e): the keycaps drawn in the active keyboard's look through
+ * [data-kb]. It is the fallback when WebGL is missing or still loading, and always the real,
+ * focusable links and buttons; the 3D pad fades in over it and the rig's taps run the same actions.
  */
-export function MobileCluster() {
+export function MobileCluster({ onAction }: { onAction: (code: string) => void }) {
   const { variant } = usePrefs();
   return (
     <div className={s.cluster} data-kb={variant}>
-      <Key href="#projects" cls={`${s.ck} ${s.ckA}`} code="KeyP" k="p">
-        <span className={s.ckLeg}>P</span>
-        <span className={s.ckLabel}>
-          Projects <span className={s.mono}>→</span>
-        </span>
-      </Key>
-      <Key href={SITE.resumeUrl} cls={`${s.ck} ${s.ckM}`} code="KeyR" k="r" external>
-        <Download size={16} />
-        <span className={s.ckLabel}>Resume</span>
-      </Key>
-      <Key href="/playground" cls={`${s.ck} ${s.ckC}`} code="Enter" k="Enter">
-        <span className={s.ckRun}>
-          <span className={s.ckLeg}>run</span>
-          <span className={s.ckBig}>Open the playground</span>
-        </span>
-        <span className={s.ckEnter}>↵</span>
-      </Key>
+      {layoutPad().map((k) => {
+        const code = k.code!;
+        const { label, href } = KEYS[code]!;
+        const wide = code === 'Enter';
+        const cls = `${s.ck} ${wide ? s.ckC : s.ckA}`;
+        const body: ReactNode = (
+          <>
+            <span className={s.ckLeg}>{k.main}</span>
+            <span className={s.ckLabel}>{k.word}</span>
+          </>
+        );
+        const common = { className: cls, 'aria-label': label, ...press(code, k.main === '↵' ? 'Enter' : k.main!.toLowerCase()) };
+        if (wide) return <PlaygroundLink key={code} {...common}>{body}</PlaygroundLink>;
+        if (code === 'KeyC')
+          return (
+            <a key={code} href={href} {...common} onClick={(e) => { e.preventDefault(); onAction(code); }}>
+              {body}
+            </a>
+          );
+        return (
+          <Link key={code} href={href} {...common}>
+            {body}
+          </Link>
+        );
+      })}
     </div>
   );
 }

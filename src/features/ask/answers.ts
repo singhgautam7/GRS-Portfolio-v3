@@ -9,7 +9,7 @@ import type { SectionId } from '@/input/registry';
  * Pure: no DOM, unit-tested in ask.test.ts.
  */
 
-export type AskAction = { nav: SectionId } | { email: true } | { route: string } | { resume: true } | { link: string };
+export type AskAction = { nav: SectionId } | { email: true } | { route: string } | { link: string };
 
 export interface AskAnswer {
   id: string;
@@ -30,9 +30,9 @@ interface Entry extends AskAnswer {
 
 export function askEntries(ctx: AskCtx): Entry[] {
   return [
-    { id: 'work', q: 'What do you work on?', k: ['work', 'job', 'do you do', 'hashicorp', 'ibm', 'role', 'current'], a: 'I’m an Engineer 2 at HashiCorp (IBM), building and operating high-availability HVD clusters in Go, with Terraform and Kubernetes across AWS and Azure.', cta: 'View experience', act: { nav: 'experience' } },
+    { id: 'work', q: 'What do you work on?', k: ['work', 'job', 'do you do', 'hashicorp', 'ibm', 'role', 'current'], a: 'I’m an Engineer 2 at HashiCorp (IBM). I build and operate Vault Dedicated (HVD) clusters in Go, and my Terraform and Kubernetes automation cut manual work by about 50%.', cta: 'View experience', act: { nav: 'experience' } },
     { id: 'apps', q: 'Show me your apps', k: ['app', 'android', 'flutter', 'play store', 'mobile', 'built'], a: `${ctx.appsShipped} shipped so far, mostly local-first Android apps in Flutter: Unfurl, PostPurush, Mull, HeadShorts, Dally, Perch, Kuber and A Tour of Go.`, cta: 'View projects', act: { nav: 'projects' } },
-    { id: 'stack', q: 'What’s your tech stack?', k: ['stack', 'tech', 'language', 'skills', 'go', 'python', 'kubernetes', 'terraform'], a: 'Backend: Go, Python, Django, Flask. Cloud: Kubernetes, Terraform, AWS, GCP, Azure, Docker. Frontend: Next.js, React, TypeScript. Data: SQL, Redis, MongoDB, Firestore.', cta: 'See skills', act: { nav: 'skills' } },
+    { id: 'stack', q: 'What’s your tech stack?', k: ['stack', 'tech', 'language', 'skills', 'go', 'python', 'kubernetes', 'terraform'], a: 'Python is my primary language, then Go. Backend: Django, Flask, DRF, PySpark. Cloud: GCP, AWS, Azure, Docker, Kubernetes, Terraform. Frontend: React, Next.js, TypeScript. Data: PostgreSQL, Redis, MongoDB, Firestore.', cta: 'See skills', act: { nav: 'skills' } },
     { id: 'roles', q: 'Are you open to roles?', k: ['open', 'hire', 'hiring', 'opportunit', 'available', 'job offer'], a: `Best to ask me directly. Email ${ctx.email} and I’ll reply.`, cta: 'Copy email', act: { email: true } },
     { id: 'contact', q: 'How do I contact you?', k: ['contact', 'email', 'reach', 'linkedin', 'github', 'talk'], a: `Email ${ctx.email}, or find me on GitHub and LinkedIn.`, cta: 'Copy email', act: { email: true } },
   ];
@@ -45,7 +45,7 @@ function toAction(b: AssistantButton): AskAction | undefined {
     case 'mailto':
       return { email: true };
     case 'resume':
-      return { resume: true };
+      return { route: '/resume/' };
     case 'link':
       return b.value ? { link: b.value } : undefined;
     case 'route': {

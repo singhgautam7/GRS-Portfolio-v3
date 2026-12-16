@@ -10,9 +10,13 @@ import type { VariantFactory } from '../core/types';
  * "gautam" → HIGH SCORE (2.6s). Original pixel art only.
  */
 const arcade: VariantFactory = (rig) => {
+  // Full board: 17.4 × 7.6 deck, joystick on the left, marquee 12.6 wide. Pad: sized to its keys, no joystick.
+  const pad = rig.pad;
+  const W = pad ? rig.ext.w + 1.6 : 17.4, D = pad ? rig.ext.d + 2.5 : 7.6;
+  const MQ = { x: pad ? 0 : 0.9, z: pad ? 0.3 - D / 2 : -3.55, w: pad ? W - 0.8 : 12.6, pw: pad ? W - 1.3 : 12.1 };
   const Q = { W: 256, H: 32, buf: '', msg: null as string | null, until: 0, blink: -1 };
   let canvas: HTMLCanvasElement, g2: CanvasRenderingContext2D, tex: THREE.CanvasTexture;
-  let stick: THREE.Group, coinM: THREE.MeshBasicMaterial;
+  let stick: THREE.Group | undefined, coinM: THREE.MeshBasicMaterial;
   let jx = 0, jz = 0;
   const pixel = () => rig.cssVar('--font-pixel');
 
@@ -38,7 +42,7 @@ const arcade: VariantFactory = (rig) => {
   const oneUp = () => {
     Q.msg = '1UP!'; Q.until = rig.now() + 2200; Q.blink = -1;
     if (rig.reduced) return;
-    const p = rig.vgToScreen(0.9, 1.75, -3.3), cols = rig.candy.length ? rig.candy : [rig.accentStr];
+    const p = rig.vgToScreen(MQ.x, 1.75, MQ.z + 0.25), cols = rig.candy.length ? rig.candy : [rig.accentStr];
     for (let i = 0; i < 44; i++) {
       const d = document.createElement('div'), s = 6 + (i % 3) * 3;
       d.style.cssText = `position:absolute;left:${p.x}px;top:${p.y}px;width:${s}px;height:${s}px;background:${cols[i % cols.length]}`;
@@ -54,7 +58,7 @@ const arcade: VariantFactory = (rig) => {
   };
 
   return {
-    cfg: { travel: 0.08, glow: 1, press: spring.press, release: spring.release, trail: 'marquee', fit: 0.9, kx: 1.5, kz: 0.45, pos: [0, 0, 0.45], foot: [17.6, 9.4], lift: 0.17 },
+    cfg: { travel: 0.08, glow: 1, press: spring.press, release: spring.release, trail: 'marquee', fit: pad ? 1 : 0.9, kx: pad ? 0 : 1.5, kz: pad ? 0.9 : 0.45, pos: [0, 0, pad ? 0 : 0.45], foot: [W + 0.2, D + 1.8], lift: 0.17 },
     legend: { round: true, pixel: true, primer: false, font: 'pixel' },
     body(g) {
       const T = rig.T;
@@ -62,28 +66,31 @@ const arcade: VariantFactory = (rig) => {
       const inset = rig.mk('std', '--kb-plate', { roughness: 0.6, metalness: 0 });
       const trimM = rig.mk('phys', '--kb-trim', { roughness: 0.25, clearcoat: 1 });
       const metal = rig.mk('std', '--kb-metal', { metalness: 0.85, roughness: 0.3 });
-      rig.add(g, rig.extrude(rrShape(17.4, 7.6, 0.45), 0.9, 0.06, 2), panel);
-      rig.add(g, rig.flat(rrShape(16.9, 7.1, 0.3)), inset, [0, 0.903, 0], undefined, true).receiveShadow = true;
-      rig.add(g, new T.BoxGeometry(17.3, 0.14, 0.06), trimM, [0, 0.8, 3.82]);
-      const mq = new T.Group(); mq.position.set(0.9, 0.9, -3.55); mq.rotation.x = -0.12; g.add(mq);
-      rig.add(mq, new T.BoxGeometry(12.6, 1.6, 0.34), panel, [0, 0.8, 0]);
+      rig.add(g, rig.extrude(rrShape(W, D, 0.45), 0.9, 0.06, 2), panel);
+      rig.add(g, rig.flat(rrShape(W - 0.5, D - 0.5, 0.3)), inset, [0, 0.903, 0], undefined, true).receiveShadow = true;
+      rig.add(g, new T.BoxGeometry(W - 0.1, 0.14, 0.06), trimM, [0, 0.8, D / 2 + 0.02]);
+      const mq = new T.Group(); mq.position.set(MQ.x, 0.9, MQ.z); mq.rotation.x = -0.12; g.add(mq);
+      rig.add(mq, new T.BoxGeometry(MQ.w, 1.6, 0.34), panel, [0, 0.8, 0]);
       canvas = document.createElement('canvas'); canvas.width = Q.W; canvas.height = Q.H; g2 = canvas.getContext('2d')!;
       tex = new T.CanvasTexture(canvas); tex.colorSpace = T.SRGBColorSpace; tex.magFilter = T.NearestFilter; tex.minFilter = T.LinearFilter; tex.generateMipmaps = false;
-      rig.add(mq, new T.PlaneGeometry(12.1, 1.15), rig.mkBasic({ map: tex, toneMapped: false }), [0, 0.82, 0.175], undefined, true);
-      stick = new T.Group(); stick.position.set(-7.05, 0.9, 0.55); g.add(stick);
-      rig.add(stick, rig.cyl(0.62, 0.04, 28), metal, [0, 0.02, 0]);
-      rig.add(stick, rig.cyl(0.06, 1.0, 10), metal, [0, 0.5, 0]);
-      rig.add(stick, new T.SphereGeometry(0.32, 28, 18), rig.mk('phys', '--kb-cap', { roughness: 0.18, clearcoat: 1 }), [0, 1.05, 0]);
-      rig.add(g, new T.ShapeGeometry(rrShape(1.4, 0.56, 0.08), 8), metal, [6.6, 0.45, 3.805], undefined, true);
-      rig.add(g, new T.BoxGeometry(0.08, 0.34, 0.05), rig.mk('std', '--kb-void', { roughness: 0.9 }), [6.42, 0.45, 3.83], undefined, true);
+      rig.add(mq, new T.PlaneGeometry(MQ.pw, MQ.pw * (1.15 / 12.1)), rig.mkBasic({ map: tex, toneMapped: false }), [0, 0.82, 0.175], undefined, true);
+      if (!pad) {
+        stick = new T.Group(); stick.position.set(-7.05, 0.9, 0.55); g.add(stick);
+        rig.add(stick, rig.cyl(0.62, 0.04, 28), metal, [0, 0.02, 0]);
+        rig.add(stick, rig.cyl(0.06, 1.0, 10), metal, [0, 0.5, 0]);
+        rig.add(stick, new T.SphereGeometry(0.32, 28, 18), rig.mk('phys', '--kb-cap', { roughness: 0.18, clearcoat: 1 }), [0, 1.05, 0]);
+      }
+      const cx = W / 2 - 2.1; // coin slot, front right
+      rig.add(g, new T.ShapeGeometry(rrShape(1.4, 0.56, 0.08), 8), metal, [cx, 0.45, D / 2 + 0.005], undefined, true);
+      rig.add(g, new T.BoxGeometry(0.08, 0.34, 0.05), rig.mk('std', '--kb-void', { roughness: 0.9 }), [cx - 0.18, 0.45, D / 2 + 0.03], undefined, true);
       coinM = rig.mkBasic({ toneMapped: false });
-      rig.add(g, new T.CircleGeometry(0.07, 16), coinM, [6.92, 0.45, 3.83], undefined, true);
+      rig.add(g, new T.CircleGeometry(0.07, 16), coinM, [cx + 0.32, 0.45, D / 2 + 0.03], undefined, true);
       draw(0);
-      return { front: { w: 17.2, h: 0.9, y: 0.45, z: 3.8 } };
+      return { front: { w: W - 0.2, h: 0.9, y: 0.45, z: D / 2 } };
     },
     profile: () => ({ h: 0.2, pitch: 0, by: 0.9 }),
     makeCap(k) {
-      const T = rig.T, W = k.w - 0.2, D = 0.8;
+      const T = rig.T, W = k.w - (pad ? 0.1 : 0.2), D = pad ? 0.98 : 0.8;
       const bm = rig.mk('std', '--kb-metal', { roughness: 0.45, metalness: 0.3 }, rig.keyMats);
       const bezel = new T.Mesh(rig.pillGeo(W + 0.14, D + 0.14, 0.06, 0.012, 1).g, bm);
       bezel.castShadow = true; bezel.receiveShadow = true;
@@ -104,11 +111,13 @@ const arcade: VariantFactory = (rig) => {
       Q.blink = -1;
     },
     update(t, dt) {
-      const ax = (rig.held('ArrowRight') ? 1 : 0) - (rig.held('ArrowLeft') ? 1 : 0);
-      const az = (rig.held('ArrowDown') ? 1 : 0) - (rig.held('ArrowUp') ? 1 : 0);
-      const a = rig.reduced ? 1 : 1 - Math.exp(-dt / 0.05);
-      jx += (ax - jx) * a; jz += (az - jz) * a;
-      stick.rotation.set(jz * 0.38, 0, -jx * 0.38); // ±0.38 rad
+      if (stick) {
+        const ax = (rig.held('ArrowRight') ? 1 : 0) - (rig.held('ArrowLeft') ? 1 : 0);
+        const az = (rig.held('ArrowDown') ? 1 : 0) - (rig.held('ArrowUp') ? 1 : 0);
+        const a = rig.reduced ? 1 : 1 - Math.exp(-dt / 0.05);
+        jx += (ax - jx) * a; jz += (az - jz) * a;
+        stick.rotation.set(jz * 0.38, 0, -jx * 0.38); // ±0.38 rad
+      }
       const b = Math.floor(t / 600) + (Q.msg && t < Q.until ? 1e6 : 0);
       if (b !== Q.blink) { Q.blink = b; draw(t); }
     },

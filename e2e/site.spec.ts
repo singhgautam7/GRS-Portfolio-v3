@@ -91,14 +91,14 @@ test.describe('keyboard selector and sound', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
     const trigger = page.getByRole('button', { name: /^Keyboard: / });
-    await expect(trigger).toHaveAccessibleName('Keyboard: Mechanical');
+    await expect(trigger).toHaveAccessibleName('Keyboard: Mechanical sound');
     for (const name of ['Laptop', 'Typewriter', 'Bubble', 'Bullet', 'Arcade', 'Typewriter']) {
       await trigger.click();
       await page.getByRole('option', { name: new RegExp(name) }).click();
     }
-    await expect(trigger).toHaveAccessibleName('Keyboard: Typewriter');
+    await expect(trigger).toHaveAccessibleName('Keyboard: Typewriter sound');
     await page.reload();
-    await expect(page.getByRole('button', { name: /^Keyboard: / })).toHaveAccessibleName('Keyboard: Typewriter');
+    await expect(page.getByRole('button', { name: /^Keyboard: / })).toHaveAccessibleName('Keyboard: Typewriter sound');
     expect(errors).toEqual([]);
   });
 
@@ -110,15 +110,15 @@ test.describe('keyboard selector and sound', () => {
     await expect(page.getByRole('listbox', { name: 'Keyboard' })).toBeVisible();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
-    await expect(trigger).toHaveAccessibleName('Keyboard: Laptop');
+    await expect(trigger).toHaveAccessibleName('Keyboard: Laptop sound');
   });
 
-  test('muted by default; mute key toggles pressed state', async ({ page }) => {
+  test('sound is on by default; mute key toggles pressed state', async ({ page }) => {
     await page.goto('/');
-    const mute = page.getByRole('button', { name: 'Turn keyboard sound on' });
-    await expect(mute).toHaveAttribute('aria-pressed', 'false');
+    const mute = page.getByRole('button', { name: 'Mute keyboard sound' });
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
     await mute.click();
-    await expect(page.getByRole('button', { name: 'Mute keyboard sound' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Turn keyboard sound on' })).toHaveAttribute('aria-pressed', 'false');
   });
 });
 
@@ -153,6 +153,29 @@ test.describe('playground', () => {
   });
 });
 
+test('playground: site header on the landing, its own inside a scenario', async ({ page }) => {
+  const siteNav = page.locator('header nav[aria-label="Primary"]');
+  const back = page.getByRole('link', { name: /Back to portfolio/ });
+  await page.goto('/playground/');
+  await expect(siteNav.locator('[aria-current="page"]')).toHaveText('Playground');
+  await expect(back).toHaveCount(0);
+  await page.getByRole('button', { name: /Free build/ }).click();
+  await expect(page).toHaveURL(/\/playground\/#free$/);
+  await expect(back).toBeVisible();
+  await expect(siteNav).toBeHidden();
+  await page.reload();
+  await expect(back).toBeVisible();
+  await expect(siteNav).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/playground\/$/);
+  await expect(siteNav).toBeVisible();
+  await expect(back).toHaveCount(0);
+  await page.goForward();
+  await back.click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('I build systems');
+  await expect(siteNav).toBeVisible();
+});
+
 test.describe('playground component rail', () => {
   test('existing parts say already added; missing parts get added; unmodelled say so', async ({ page }) => {
     await page.goto('/playground/#viral');
@@ -169,7 +192,7 @@ test.describe('playground component rail', () => {
 });
 
 test.describe('accessibility (axe)', () => {
-  for (const path of ['/', '/playground/#viral', '/askme/']) {
+  for (const path of ['/', '/playground/#viral', '/askme/', '/projects/', '/projects/unfurl/', '/timeline/', '/resume/', '/blog/', '/blog/ai-reader-case-study/']) {
     test(`no serious violations on ${path}`, async ({ page }) => {
       await page.goto(path);
       await page.waitForTimeout(800);
@@ -178,4 +201,102 @@ test.describe('accessibility (axe)', () => {
       expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${n.failureSummary ?? ''}`).slice(0, 4).join(' | ')}`)).toEqual([]);
     });
   }
+});
+
+test.describe('navigation', () => {
+  test('every page marks itself in the nav, has one h1, a skip target and its own link preview', async ({ page }) => {
+    const seen = new Set<string>();
+    for (const [path, label] of [['/projects/', 'Projects'], ['/timeline/', 'Experience'], ['/blog/', 'Writing'], ['/askme/', 'Ask']] as const) {
+      await page.goto(path);
+      await expect(page.locator('header nav a[aria-current="page"]')).toHaveText(label);
+      await expect(page.locator('h1')).toHaveCount(1);
+      await expect(page.locator('main#main')).toHaveCount(1);
+      seen.add((await page.locator('meta[property="og:title"]').getAttribute('content')) ?? '');
+      expect(await page.locator('link[rel="canonical"]').getAttribute('href')).toBe(`https://singhgautam.com${path}`);
+    }
+    expect(seen.size).toBe(4);
+  });
+
+  test('a project card opens its page at the top, and Back returns', async ({ page }) => {
+    await page.goto('/projects/');
+    await page.getByRole('link', { name: 'Unfurl', exact: true }).click();
+    await expect(page).toHaveURL(/\/projects\/unfurl\/$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Unfurl' })).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/projects\/$/);
+  });
+
+  test('timeline filter shows roles first and projects on request', async ({ page }) => {
+    await page.goto('/timeline/');
+    await expect(page.getByRole('heading', { name: 'Engineer 2' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Unfurl' })).toBeHidden();
+    await page.locator('label').filter({ hasText: 'Projects' }).click();
+    await expect(page.getByRole('heading', { name: 'Unfurl' })).toBeVisible();
+  });
+
+  test('resume reads on the page and downloads as a PDF without a phone number', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('header').getByRole('link', { name: 'Resume' }).click();
+    await expect(page).toHaveURL(/\/resume\/$/);
+    await expect(page.getByRole('heading', { name: 'Engineer 2' })).toBeVisible();
+    // Two columns on desktop: the facts sit beside the roles, not under them.
+    const [main, side] = [await page.locator('#r-exp').boundingBox(), await page.getByRole('heading', { name: 'Contact', exact: true }).boundingBox()];
+    expect(Math.abs(main!.y - side!.y)).toBeLessThan(10);
+    expect(await page.locator('main').innerText()).not.toMatch(/\+91|\b\d{10}\b/);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download PDF' }).click()]);
+    expect(download.suggestedFilename()).toBe('Gautam-Rajeev-Singh-Resume.pdf');
+  });
+
+  test('picking a project in search opens its page', async ({ page }) => {
+    await page.goto('/timeline/');
+    await page.getByRole('button', { name: 'Search' }).first().click();
+    await expect(page.getByRole('combobox')).toBeFocused();
+    await page.getByRole('combobox').fill('Kuber');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/projects\/kuber\/$/);
+  });
+
+  test('a slow page shows its skeleton at once, then the page replaces it', async ({ page }) => {
+    await page.route(/\/projects\/.*\.txt|app\/projects\/page/, async (r) => {
+      await new Promise((d) => setTimeout(d, 1500));
+      await r.continue();
+    });
+    await page.goto('/timeline/');
+    await page.locator('header nav').getByRole('link', { name: 'Projects' }).click();
+    const skeleton = page.locator('[data-route-skeleton]');
+    await expect(skeleton).toBeVisible({ timeout: 700 });
+    await expect(page.locator('header nav [aria-current="page"]')).toHaveText('Projects');
+    await expect(page.getByRole('heading', { level: 1, name: /Project archive/ })).toBeVisible();
+    await expect(skeleton).toHaveCount(0);
+    await page.goBack();
+    await expect(skeleton).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Career/);
+  });
+
+  test('keys sound in the landing hero only', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __sounds: number };
+      w.__sounds = 0;
+      const start = AudioScheduledSourceNode.prototype.start;
+      AudioScheduledSourceNode.prototype.start = function (...a) {
+        w.__sounds++;
+        return start.apply(this, a);
+      };
+      const buf = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...a) {
+        w.__sounds++;
+        return buf.apply(this, a);
+      };
+    });
+    const sounds = () => page.evaluate(() => (window as unknown as { __sounds: number }).__sounds);
+    await page.goto('/');
+    await expect.poll(async () => (await page.keyboard.press('j'), sounds())).toBeGreaterThan(0);
+    await page.locator('header nav').getByRole('link', { name: 'Projects' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: /Project archive/ })).toBeVisible();
+    const before = await sounds();
+    await page.keyboard.type('hjkl');
+    await page.waitForTimeout(300);
+    expect(await sounds()).toBe(before);
+  });
 });

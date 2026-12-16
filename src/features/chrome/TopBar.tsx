@@ -1,15 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef } from 'react';
-import { Download, Moon, Search, Sun } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useShownPath } from '@/components/chrome/PageTransitions';
+import { FileText, Moon, Search, Sun } from 'lucide-react';
 import { useChrome } from '@/components/chrome/ChromeContext';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { Keycap2D, ModKey } from '@/components/ui/Keycap2D';
 import { Button } from '@/components/ui/Button';
 import { prefersReducedMotion } from '@/lib/reduced-motion';
 import { ease } from '@/lib/tokens';
+import { NAV } from '@/lib/navigation';
 import { SITE } from '@/lib/site';
+import { isActive } from './isActive';
 import s from './chrome.module.css';
 
 /** Site top bar (design 2a). Overlays the hero on the landing; a plain bar elsewhere. */
@@ -18,6 +21,39 @@ export function TopBar({ overlay }: { overlay: boolean }) {
   const { theme, setTheme, toggleTheme } = useTheme();
   const thumb = useRef<HTMLSpanElement>(null);
   const dark = theme === 'dark';
+  const pathname = useShownPath();
+  const nav = useRef<HTMLElement>(null);
+  const sentinel = useRef<HTMLSpanElement>(null);
+  const [stuck, setStuck] = useState(false);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  const [animate, setAnimate] = useState(false);
+
+  // Background and hairline appear once the page has scrolled past the sentinel at the very top.
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setStuck(!e!.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // The active pill: measured once per route or resize, moved with a transform.
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const measure = () => {
+      const a = el.querySelector<HTMLElement>('[aria-current="page"]');
+      setPill(a ? { x: a.offsetLeft, w: a.offsetWidth } : null);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const raf = requestAnimationFrame(() => setAnimate(true)); // no slide-in from 0 on first paint
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [pathname]);
 
   const pick = (t: 'light' | 'dark') => {
     if (t === theme) return;
@@ -32,7 +68,10 @@ export function TopBar({ overlay }: { overlay: boolean }) {
   };
 
   return (
-    <header className={s.bar} data-overlay={overlay}>
+    <>
+    <span ref={sentinel} className={s.sentinel} aria-hidden />
+    <header className={s.bar} data-overlay={overlay} data-stuck={stuck}>
+      <div className={s.inner}>
       <Link href="/" className={s.brand} aria-label={`${SITE.name}, home`}>
         <span className={s.mark}>GRS</span>
         <span className={s.wordmark}>
@@ -40,9 +79,23 @@ export function TopBar({ overlay }: { overlay: boolean }) {
           <span className={s.short}>{SITE.name.split(' ')[0]}</span>
         </span>
       </Link>
+      <nav ref={nav} className={s.nav} aria-label="Primary" data-animate={animate}>
+        <span
+          className={s.pill}
+          data-visible={!!pill}
+          style={pill ? { transform: `translateX(${pill.x}px)`, width: pill.w } : undefined}
+          aria-hidden
+        />
+        {NAV.map(({ href, label }) => (
+          <Link key={href} href={href} className={s.navLink} aria-current={isActive(pathname, href) ? 'page' : undefined}>
+            {label}
+          </Link>
+        ))}
+      </nav>
       <div className={s.actions}>
-        <button type="button" className={s.search} onClick={(e) => openPalette(e.currentTarget.getBoundingClientRect())}>
-          <span>Search</span>
+        <button type="button" className={s.search} aria-label="Search" onClick={(e) => openPalette(e.currentTarget.getBoundingClientRect())}>
+          <Search size={16} className={s.searchIcon} aria-hidden />
+          <span className={s.searchLabel}>Search</span>
           <span className={s.keys} aria-hidden>
             <Keycap2D>
               <ModKey />
@@ -50,7 +103,7 @@ export function TopBar({ overlay }: { overlay: boolean }) {
             <Keycap2D>K</Keycap2D>
           </span>
         </button>
-        <div role="radiogroup" aria-label="Colour mode" className={s.mode} data-dark={dark}>
+        <div role="radiogroup" aria-label="Color mode" className={s.mode} data-dark={dark}>
           <span ref={thumb} className={s.thumb} aria-hidden />
           <button type="button" role="radio" aria-checked={!dark} aria-label="Light mode" title="Light" data-kind="sun" className={s.modeBtn} onClick={() => pick('light')}>
             <span className={s.modeIcon}>
@@ -63,8 +116,8 @@ export function TopBar({ overlay }: { overlay: boolean }) {
             </span>
           </button>
         </div>
-        <Button href={SITE.resumeUrl} variant="outline" shape="pill" className={s.resume} title="Download resume">
-          <Download size={15} />
+        <Button href="/resume/" variant="outline" shape="pill" className={s.resume}>
+          <FileText size={15} />
           Resume
         </Button>
         <button type="button" className={s.iconBtn} aria-label="Search" onClick={(e) => openPalette(e.currentTarget.getBoundingClientRect())}>
@@ -74,6 +127,8 @@ export function TopBar({ overlay }: { overlay: boolean }) {
           {dark ? <Sun size={17} /> : <Moon size={17} />}
         </button>
       </div>
+      </div>
     </header>
+    </>
   );
 }

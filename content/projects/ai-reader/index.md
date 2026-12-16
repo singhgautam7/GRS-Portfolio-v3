@@ -6,6 +6,7 @@ featured: true
 tech: ['Next.js', 'TypeScript', 'Web Speech']
 external: 'https://singhgautam7.github.io/AI-Book-Reader-Web/'
 github: 'https://github.com/singhgautam7/AI-Book-Reader-Web'
+cover: '/projects/ai-reader.webp'
 excerpt: 'Converts EPUBs, PDFs and URLs into AI-narrated audio, privacy-first, fully client-side, with caching and a distraction-free reader.'
 points:
   - 'Built a Next.js web application that converts EPUBs, PDFs, and URLs into audio experiences using AI narration.'

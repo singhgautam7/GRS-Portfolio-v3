@@ -1,0 +1,218 @@
+/* Project and post cards, plus the cover they share. The fallback cover is pure CSS and sized in
+   container units (cqw), so the keycaps scale with the card. */
+
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-5);
+}
+.root:has(.stretch:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+}
+.title {
+  margin: 0;
+  font-size: var(--fs-lead);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tr-heading);
+  line-height: var(--lh-snug);
+  text-wrap: balance;
+}
+.stretch {
+  color: inherit;
+  text-decoration: none;
+}
+.stretch:focus-visible {
+  outline: none;
+}
+/* The whole card is the link target; the live/code links sit above it. */
+.stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-body);
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.links {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: auto;
+}
+.link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 32px;
+  padding: 0 var(--s-2);
+  margin-left: calc(-1 * var(--s-2));
+  border-radius: var(--r-sm);
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  text-decoration: none;
+  transition:
+    transform var(--dur-fast) var(--ease-press),
+    background-color var(--dur-fast) var(--ease-out);
+}
+.link:hover {
+  background: var(--accent-soft);
+  transform: translateY(var(--key-rise));
+}
+.link:active {
+  transform: translateY(var(--key-travel));
+  transition-duration: var(--dur-instant);
+}
+@media (max-width: 720px), (pointer: coarse) {
+  .link {
+    min-height: 44px;
+    padding: 0 var(--s-3);
+  }
+}
+
+/* ---------- Cover ---------- */
+.cover {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--surface-sunk);
+  border-bottom: 1px solid var(--line);
+}
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+.root:hover .cover img {
+  transform: scale(1.03);
+}
+
+.cap,
+.capSmall {
+  --side: color-mix(in srgb, var(--cap-ui-bg) 78%, var(--accent-ink));
+  --drop: 1.8cqw;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3cqw;
+  background: var(--cap-ui-bg);
+  color: var(--cap-ui-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--line-2),
+    0 var(--drop) 0 var(--side),
+    0 calc(var(--drop) + 1.5cqw) 3cqw -1cqw var(--scrim);
+  transition:
+    transform var(--dur-base) var(--ease-press),
+    box-shadow var(--dur-base) var(--ease-press);
+}
+.cap {
+  inset: 0;
+  margin: auto;
+  width: 30cqw;
+  height: 30cqw;
+  transform: rotate(var(--tilt, 0deg));
+  font-family: var(--font-mono);
+  font-size: 11cqw;
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tr-heading);
+}
+/* The dished top of the cap. */
+.cap::before {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border-radius: 2cqw;
+  box-shadow: inset 0 0.6cqw 1.2cqw var(--line-2);
+}
+.cover[data-tone='accent'] .cap {
+  --side: color-mix(in srgb, var(--accent) 68%, var(--accent-ink));
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.root:hover .cap {
+  --drop: 0.6cqw;
+  transform: translateY(1.2cqw) rotate(var(--tilt, 0deg));
+}
+
+.capSmall {
+  --drop: 1cqw;
+  width: var(--sz);
+  height: var(--sz);
+  left: var(--x);
+  top: var(--y);
+  border-radius: 2cqw;
+  transform: rotate(var(--r));
+}
+.capSmall:nth-child(1) { --r: -6deg; }
+.capSmall:nth-child(2) { --r: 5deg; }
+.capSmall:nth-child(3) { --r: 4deg; }
+.capSmall:nth-child(4) { --r: -4deg; }
+.cover[data-layout='0'] .capSmall:nth-child(1) { --x: 10cqw; --y: 12cqw; --sz: 12cqw; }
+.cover[data-layout='0'] .capSmall:nth-child(2) { --x: 78cqw; --y: 16cqw; --sz: 9cqw; }
+.cover[data-layout='0'] .capSmall:nth-child(3) { --x: 16cqw; --y: 46cqw; --sz: 8cqw; }
+.cover[data-layout='0'] .capSmall:nth-child(4) { --x: 74cqw; --y: 44cqw; --sz: 13cqw; }
+.cover[data-layout='1'] .capSmall:nth-child(1) { --x: 72cqw; --y: 10cqw; --sz: 12cqw; }
+.cover[data-layout='1'] .capSmall:nth-child(2) { --x: 12cqw; --y: 18cqw; --sz: 9cqw; }
+.cover[data-layout='1'] .capSmall:nth-child(3) { --x: 80cqw; --y: 44cqw; --sz: 8cqw; }
+.cover[data-layout='1'] .capSmall:nth-child(4) { --x: 14cqw; --y: 42cqw; --sz: 13cqw; }
+.cover[data-layout='2'] .capSmall:nth-child(1) { --x: 8cqw; --y: 28cqw; --sz: 10cqw; }
+.cover[data-layout='2'] .capSmall:nth-child(2) { --x: 84cqw; --y: 10cqw; --sz: 8cqw; }
+.cover[data-layout='2'] .capSmall:nth-child(3) { --x: 68cqw; --y: 46cqw; --sz: 12cqw; }
+.cover[data-layout='2'] .capSmall:nth-child(4) { --x: 22cqw; --y: 48cqw; --sz: 9cqw; }
+.cover[data-layout='3'] .capSmall:nth-child(1) { --x: 20cqw; --y: 8cqw; --sz: 9cqw; }
+.cover[data-layout='3'] .capSmall:nth-child(2) { --x: 70cqw; --y: 8cqw; --sz: 11cqw; }
+.cover[data-layout='3'] .capSmall:nth-child(3) { --x: 8cqw; --y: 42cqw; --sz: 12cqw; }
+.cover[data-layout='3'] .capSmall:nth-child(4) { --x: 84cqw; --y: 40cqw; --sz: 9cqw; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cover img,
+  .cap,
+  .capSmall,
+  .link {
+    transition: none;
+  }
+  .root:hover .cover img {
+    transform: none;
+  }
+  .root:hover .cap {
+    transform: rotate(var(--tilt, 0deg));
+  }
+  .link:hover,
+  .link:active {
+    transform: none;
+  }
+}

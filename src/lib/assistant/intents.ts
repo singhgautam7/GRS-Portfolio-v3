@@ -1,5 +1,6 @@
 import type { AssistantContext, AssistantResponse, Intent } from './types';
 import { RECRUITER } from './config/recruiter';
+import { SITE } from '@/lib/site';
 
 /**
  * Layer 1 — the intent registry.
@@ -62,7 +63,7 @@ export const intents: Intent[] = [
     handler: (ctx) =>
       r(
         {
-          text: `gautam, senior software engineer. ${ctx.roleCount} roles, ${ctx.experienceLabel} years, and a habit of building things on weekends. You are reading answers I wrote myself.`,
+          text: `Gautam, senior software engineer. ${ctx.roleCount} roles, ${ctx.experienceLabel} years, and a habit of building things on weekends. You are reading answers I wrote myself.`,
           buttons: [
             { label: 'See experience', kind: 'ghost', action: 'route', value: 'Experience' },
           ],
@@ -93,7 +94,7 @@ export const intents: Intent[] = [
     handler: () =>
       r(
         {
-          text: 'I answer questions about Gautam. Try: experience, what he works on, his projects, what he is up to now, or how to get in touch. Easter eggs exist for the curious.',
+          text: 'Ask me about my experience, what I work on, my projects, what I am up to now, or how to get in touch. There are a few easter eggs for the curious.',
           buttons: [
             { label: 'Experience', kind: 'ghost', action: 'ask', value: 'How much experience do you have?' },
             { label: 'Projects', kind: 'ghost', action: 'ask', value: 'Show me your best projects' },
@@ -291,7 +292,7 @@ export const intents: Intent[] = [
             : RECRUITER.closedHeadline,
           buttons: [
             { label: 'Email me', kind: 'primary', action: 'mailto' },
-            { label: 'Download Resume', kind: 'ghost', action: 'resume' },
+            { label: 'View resume', kind: 'ghost', action: 'resume' },
           ],
         },
         'availability',
@@ -459,7 +460,7 @@ export const intents: Intent[] = [
     handler: () =>
       r(
         {
-          text: 'Honestly? I ship reliable systems and sweat the details nobody sees: the 3am pages, the cost leaks, the flaky deploy. Years of making infrastructure boring, in the best way. And I build for fun, so I actually enjoy this.',
+          text: 'I ship reliable systems and sweat the details nobody sees: the 3am pages, the cost leaks, the flaky deploy. At HashiCorp, my cleanup automation cut cloud costs by about 30% and my Terraform and Kubernetes automation cut manual work by about 50%. I also build for fun, so I enjoy this.',
           buttons: [
             { label: 'Resume', kind: 'primary', action: 'resume' },
             { label: 'Contact me', kind: 'ghost', action: 'ask', value: 'How do I contact you?' },
@@ -481,7 +482,7 @@ export const intents: Intent[] = [
     handler: () =>
       r(
         {
-          text: 'I turned a pile of my own Python utilities into published PyPI packages, partly so my own code would autocomplete nicely. On weekends I ship mobile apps: a money manager (Kuber) and a Go-learning app (A Tour of Go) are both live on the Play Store.',
+          text: 'I turned a pile of my own Python utilities into published PyPI packages, partly so my own code would autocomplete nicely. On weekends I ship mobile apps: a money manager (Kuber) and a Go learning app (A Tour of Go) are both live on the Play Store.',
           buttons: [{ label: 'Show projects', kind: 'ghost', action: 'route', value: 'Projects' }],
         },
         'fun',
@@ -501,7 +502,7 @@ export const intents: Intent[] = [
     handler: () =>
       r(
         {
-          text: "No. These are answers Gautam wrote himself, matched by keyword right here in your browser. No server, no API key, nothing leaves your device. Think of it as an answering machine with good manners.",
+          text: "No. I wrote these answers myself, and they are matched by keyword right here in your browser. No server, no API key, nothing leaves your device. Think of it as an answering machine with good manners.",
           buttons: [
             { label: 'What he works on', kind: 'ghost', action: 'ask', value: 'What do you work on?' },
           ],
@@ -527,6 +528,28 @@ export const intents: Intent[] = [
   },
 
   // ----- core topics -----
+  {
+    id: 'education',
+    examples: [
+      'What is your education?',
+      'where did you study?',
+      'what is your degree?',
+      'which college did you go to?',
+      'what are your qualifications?',
+    ],
+    keywords: ['education', 'degree', 'university', 'college', 'studied', 'qualification', 'graduate', 'graduated'],
+    handler: () =>
+      r(
+        {
+          text: 'I have a B.E. in Computer Science & Engineering from CSVTU, from 2015 to 2019. I also earned the Google Cloud Professional Data Engineer and Twilio Platform certifications.',
+          buttons: [
+            { label: 'View resume', kind: 'primary', action: 'resume' },
+            { label: 'View timeline', kind: 'ghost', action: 'route', value: 'Timeline' },
+          ],
+        },
+        'education',
+      ),
+  },
   {
     id: 'career-journey',
     examples: [
@@ -554,10 +577,10 @@ export const intents: Intent[] = [
     handler: (ctx) =>
       r(
         {
-          text: `The short arc: I started in sales at Byju's in 2019, taught myself to code, and pivoted into engineering at CodeNicely. From there it was data and backend at SpringML and Fractal, decision-science platforms at HSBC, and now high-availability infrastructure at HashiCorp. ${ctx.experienceLabel} years, and the throughline has always been making systems reliable. The timeline has the full story.`,
+          text: `The short version: I started in sales at Byju's in 2019, taught myself to code, and moved into engineering at CodeNicely in October 2019. Then came data and backend work at SpringML and Fractal, a technical lead role on Python risk models at HSBC, and now Vault Dedicated infrastructure at HashiCorp. That is ${ctx.experienceLabel} years of engineering, and the common thread is making systems reliable. The timeline has the full story.`,
           buttons: [
             { label: 'View timeline', kind: 'primary', action: 'route', value: 'Timeline' },
-            { label: 'Download Resume', kind: 'ghost', action: 'resume' },
+            { label: 'View resume', kind: 'ghost', action: 'resume' },
           ],
         },
         'career-journey',
@@ -585,14 +608,20 @@ export const intents: Intent[] = [
       const wantsPrecise = /\b(precise|precisely|exact|exactly|down to|to the minute)\b/.test(
         query.toLowerCase(),
       );
+      const since = new Date(SITE.experienceStart).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Asia/Kolkata',
+      });
       const text = wantsPrecise
-        ? `Down to the minute: ${ctx.experiencePreciseSentence} of building software, counting from my first day on 13 Jan 2019. The short version is ${ctx.experienceLabel} years across backend, cloud infrastructure and AI systems.`
-        : `I've been building software for ${ctx.experienceLabel} years across backend, cloud infrastructure and AI systems. Right now I'm an Engineer 2 at HashiCorp (an IBM company), working on high-availability cluster infrastructure in Go, Kubernetes and Terraform.`;
+        ? `Down to the minute: ${ctx.experiencePreciseSentence} of building software, counting from my first engineering job on ${since}. The short version is ${ctx.experienceLabel} years across backend, data and cloud infrastructure.`
+        : `I've been building software for ${ctx.experienceLabel} years across backend, data and cloud infrastructure. Right now I'm an Engineer 2 at HashiCorp (an IBM company), working on Vault Dedicated clusters in Go, with Kubernetes and Terraform for automation.`;
       return r(
         {
           text,
           buttons: [
-            { label: 'Download Resume', kind: 'primary', action: 'resume' },
+            { label: 'View resume', kind: 'primary', action: 'resume' },
             { label: 'View timeline', kind: 'ghost', action: 'route', value: 'Timeline' },
           ],
         },
@@ -628,7 +657,7 @@ export const intents: Intent[] = [
     handler: () =>
       r(
         {
-          text: 'This whole site is a static Next.js build with zero runtime cost, and these answers are matched by keyword right here in your browser: no server, no API key, nothing leaves your device. Answers come from a hand-written intent registry plus an in-browser search index over my content.',
+          text: 'This whole site is a static Next.js build with zero runtime cost. The answers are matched by keyword right here in your browser, with no server, no API key and nothing leaving your device. They come from a hand-written list of intents plus an in-browser search index over my content.',
           buttons: [
             { label: 'See my projects', kind: 'ghost', action: 'route', value: 'Projects' },
           ],
@@ -660,7 +689,7 @@ export const intents: Intent[] = [
     handler: () =>
       r(
         {
-          text: 'I like making systems boring in the best way: reliable, observable, and cheap to run. I optimise for the stuff nobody sees until it breaks: the 3am page that never comes, the cost leak you caught early, the deploy that just works. I bias toward simple, well-tested code and I would rather ship something solid than something clever.',
+          text: 'I like making systems boring in the best way: reliable, observable, and cheap to run. I optimize for the things nobody sees until they break: the 3am page that never comes, the cost leak you caught early, the deploy that just works. I prefer simple, well-tested code, and I would rather ship something solid than something clever.',
           buttons: [
             { label: 'What I work on', kind: 'ghost', action: 'ask', value: 'What do you work on?' },
             { label: 'My projects', kind: 'ghost', action: 'route', value: 'Projects' },
@@ -714,7 +743,7 @@ export const intents: Intent[] = [
     handler: () =>
       r(
         {
-          text: 'Day to day I engineer and operate high-availability HVD clusters at HashiCorp: writing Go modules and Cadence workflows, automating ops with Terraform and Kubernetes across AWS and Azure, and trimming cloud cost with IAM-driven automation.',
+          text: 'Day to day I build and operate Vault Dedicated (HVD) clusters at HashiCorp. I write Go modules and Cadence workflows, automate operations with Terraform and Kubernetes across AWS and Azure, and handle on-call for the clusters. My Go and Bash cleanup automation cut cloud costs by about 30%, and the Terraform and Kubernetes automation cut manual work by about 50%.',
           buttons: [
             { label: 'See projects', kind: 'primary', action: 'route', value: 'Projects' },
             { label: 'My skills', kind: 'ghost', action: 'ask', value: 'What is your tech stack?' },
@@ -746,7 +775,7 @@ export const intents: Intent[] = [
     handler: (ctx) =>
       r(
         {
-          text: "Here are two I'm proud of. Both are local-first and privacy-minded:",
+          text: "Here are two I'm proud of. Both are local-first and privacy-minded.",
           cards: ctx.showcase,
           buttons: [
             {
@@ -771,7 +800,7 @@ export const intents: Intent[] = [
     handler: () =>
       r(
         {
-          text: 'This month: shipping HVD cluster work at HashiCorp, building local-first AI side projects in Next.js and Go, and going deep on high-performance RAG pipelines and agent memory. Currently re-reading Designing Data-Intensive Applications.',
+          text: "Right now I'm shipping HVD cluster work at HashiCorp, shipping regular updates to Kuber, my offline-first money manager on Google Play, and learning about high-performance RAG pipelines and agent memory. I'm also re-reading Designing Data-Intensive Applications.",
           buttons: [{ label: 'My Now page', kind: 'ghost', action: 'route', value: 'Now' }],
         },
         'now',
@@ -848,7 +877,7 @@ export const intents: Intent[] = [
     handler: () =>
       r(
         {
-          text: 'Backend: Go, Python, Django, Flask. DevOps / Cloud: Kubernetes, Terraform, AWS, GCP, Azure, Docker. Frontend: Next.js, React, TypeScript. Databases: SQL, Redis, MongoDB, Firestore.',
+          text: 'Python is my primary language, then Go, with JavaScript, TypeScript and Bash. Backend: Django, Flask, DRF, Pandas and PySpark. Cloud and DevOps: GCP, AWS, Azure, Docker, Kubernetes, Terraform. Frontend: React, Redux Toolkit, Next.js. Databases: PostgreSQL, Redis, MongoDB, Firestore.',
           buttons: [
             { label: 'See experience', kind: 'ghost', action: 'route', value: 'Experience' },
           ],
@@ -864,7 +893,7 @@ export const intents: Intent[] = [
       r(
         {
           text: `Sure, here's my resume. It covers the full ${ctx.experienceLabel} years across HashiCorp, HSBC, Fractal, SpringML and CodeNicely.`,
-          buttons: [{ label: 'Download Resume', kind: 'primary', action: 'resume' }],
+          buttons: [{ label: 'View resume', kind: 'primary', action: 'resume' }],
         },
         'resume',
       ),
@@ -876,7 +905,7 @@ export const intents: Intent[] = [
     handler: () =>
       r(
         {
-          text: 'I write the occasional deep-dive. The latest is a case study on AI Reader: how I built a privacy-first, multi-provider TTS audiobook app entirely client-side.',
+          text: 'I write the occasional deep dive. The latest is a case study on AI Reader: how I built a privacy-first audiobook app that runs entirely in the browser.',
           buttons: [{ label: 'Read the blog', kind: 'primary', action: 'route', value: 'Blog' }],
         },
         'blog',

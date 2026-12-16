@@ -11,6 +11,7 @@ const toCard = (p: Project): AssistantCard => ({
   desc: p.excerpt,
   tags: p.tech.slice(0, 2),
   url: p.external ?? p.github,
+  href: `/projects/${p.slug}/`,
 });
 
 /** Curated local-first showcase, in a fixed order, for the projects reply. */

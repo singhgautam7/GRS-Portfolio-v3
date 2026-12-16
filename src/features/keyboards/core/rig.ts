@@ -7,7 +7,8 @@ import { prefersReducedMotion } from '@/lib/reduced-motion';
 import { spring, timing } from '@/lib/tokens';
 import { variantMeta } from '../variants';
 import type { VariantId } from '../variants';
-import { layoutFor } from './layouts';
+import { layoutFor, layoutPad } from './layouts';
+import { boardFrame } from './framing';
 import type { LayoutKey } from './layouts';
 import type { CapParts, RigKey, VariantImpl } from './types';
 import { loadVariant } from './loaders';
@@ -26,7 +27,11 @@ import { loadVariant } from './loaders';
 
 const CAM_BOARD = { el: 0.68, az: 0, dist: 49, tx: 0, ty: 0.3, tz: 0.4, ox: -0.27, oy: -0.01 };
 const CAM_PLAY = { el: 0.6155, az: 0.785, dist: 50, tx: 0, ty: 0, tz: 0, ox: 0, oy: 0.05 };
+const CAM_PAD = { el: 0.95, az: 0, dist: 40, tx: 0, ty: 0.2, tz: 0, ox: 0, oy: 0 };
 type Cam = typeof CAM_BOARD;
+/** Pad tap: the key stays down at least this long (then the action runs), moves past this cancel. */
+const TAP_MS = 160, TAP_SLOP = 10;
+const PAD_IDLE_MIN = 5500, PAD_IDLE_SPREAD = 3500;
 const BASE_RY = -0.3;
 const R_OUT = 140, R_IN = 180; // reduced-motion swap fades (7c)
 const MAX_RIPPLES = 6; // handoff 5e
@@ -86,7 +91,19 @@ export interface RigOptions {
   still?: boolean;
   /** Called while an incoming variant chunk is still loading (show its poster). */
   onLoading?: (id: VariantId | null) => void;
+  /** Phone macropad: the `pad` layout, tap-to-act, scroll tilt, portrait framing. */
+  pad?: boolean;
+  /** Pad tap: the key came back up without the finger moving. */
+  onTap?: (code: string) => void;
+  /** Full board: px from the container's left edge that the text column needs kept clear. */
+  reserve?: () => number;
 }
+
+/** Idle rendering: start after this long without motion, then about 30fps. */
+const IDLE_AFTER_MS = 1000;
+const IDLE_FRAME_MS = 30;
+/** Yaw (rad) the board may sway before its shadow is redrawn: too small to see. */
+const SHADOW_YAW = 0.002;
 
 export class KeyboardRig {
   readonly T = THREE;
@@ -118,9 +135,13 @@ export class KeyboardRig {
   px = 0;
   py = 0;
   readonly reduced: boolean;
+  /** Phone macropad mode; `ext` is the key block's footprint (u) for variants to size their body. */
+  readonly pad: boolean;
+  readonly ext = { w: 16, d: 6.25 };
 
   private opts: RigOptions;
   private camP: Cam = { ...CAM_BOARD };
+  private boardCam: Cam = { ...CAM_BOARD };
   private hemi = new THREE.HemisphereLight(0xffffff, 0xd8d0c4, 0.55);
   private keyLight = new THREE.DirectionalLight(0xffffff, 2.3);
   private groundMat = new THREE.ShadowMaterial({ opacity: 0.2 });
@@ -168,15 +189,31 @@ export class KeyboardRig {
   private visible = true;
   private dead = false;
   private shadowDirty = true;
+  /** Board yaw the shadow map was last drawn for, and when anything but the idle sway last moved. */
+  private shadowRY = 0;
+  private activeT = 0;
   private frameAvg = 16;
   private dpr: number;
   private lightSweep: boolean;
   private toPlay: { t0: number; resolve: () => void } | null = null;
   private off: (() => void)[] = [];
   private minZ = 0;
+  private padBox: THREE.Box3 | null = null;
+  private tap: { k: RigKey; x: number; y: number; t0: number; moved: boolean; timer: ReturnType<typeof setTimeout> | null } | null = null;
+  private scrollTilt = 0;
+  /** Contact-shadow margin around the footprint (u): tight on the pad so the canvas edge never clips it. */
+  private readonly shadowPad: [number, number];
+  private nextGhost = 0;
 
   constructor(opts: RigOptions) {
     this.opts = opts;
+    this.pad = !!opts.pad;
+    this.shadowPad = this.pad ? [1.4, 1.2] : [4.4, 3.7];
+    if (this.pad) {
+      const ks = layoutPad();
+      this.ext.w = Math.max(...ks.map((k) => k.cx + k.w / 2)) - Math.min(...ks.map((k) => k.cx - k.w / 2));
+      this.ext.d = Math.max(...ks.map((k) => k.cz)) - Math.min(...ks.map((k) => k.cz)) + 1;
+    }
     this.input = opts.input;
     this.os = opts.os;
     this.wantV = opts.variant;
@@ -186,7 +223,7 @@ export class KeyboardRig {
     const host = opts.container;
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('aria-hidden', 'true');
-    this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none';
+    this.canvas.style.cssText = `position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:${this.pad ? 'pan-y' : 'none'};outline:none`;
     this.overlay = document.createElement('div');
     this.overlay.setAttribute('aria-hidden', 'true');
     this.overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden';
@@ -231,6 +268,10 @@ export class KeyboardRig {
       this.render();
       return;
     }
+    // Compile shaders off the main thread where the browser can, so the first frame does not stall.
+    await this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
+    if (this.dead) return;
+    this.state0(); // the entrance clock starts now
     this.bind();
     this.loop();
   }
@@ -251,7 +292,7 @@ export class KeyboardRig {
     this.contactMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, opacity: 0.3, map: gradTex(256, [[0, 'rgba(255,255,255,1)'], [0.55, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]) });
     this.contact = new THREE.Mesh(new THREE.PlaneGeometry(21, 10.5), this.contactMat);
     this.contact.rotation.x = -Math.PI / 2; this.contact.position.y = 0.003;
-    this.board.rotation.y = BASE_RY; sc.add(this.board); this.board.add(this.contact);
+    this.board.rotation.y = this.pad ? 0 : BASE_RY; sc.add(this.board); this.board.add(this.contact);
     this.dishMat = new THREE.MeshBasicMaterial({ color: 0x000000, map: this.dishTex, transparent: true, opacity: 0.05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
   }
   private makeEnv() {
@@ -409,15 +450,29 @@ export class KeyboardRig {
     this.add(this.bodyG, new THREE.PlaneGeometry(B.front.w, B.front.h * 0.86), this.sheenMat, [0, B.front.y, B.front.z + 0.015], undefined, true);
     this.buildKeys();
     impl.afterKeys?.();
-    this.contact.scale.set((c.foot[0] * c.fit + 4.4) / 21, (c.foot[1] * c.fit + 3.7) / 10.5, 1);
+    this.contact.scale.set((c.foot[0] * c.fit + this.shadowPad[0]) / 21, (c.foot[1] * c.fit + this.shadowPad[1]) / 10.5, 1);
     this.contact.position.z = c.pos[2];
-    this.input.set({ sequences: v === '8bt' });
+    this.input.set({ sequences: v === '8bt' && !this.pad });
     this.shadowDirty = true;
+    if (this.pad) this.padBox = this.measure();
+  }
+  /** Footprint of what is visible right now (body, props, caps), for fitting the pad's camera. */
+  private measure() {
+    this.scene.updateMatrixWorld(true);
+    const box = new THREE.Box3(), one = new THREE.Box3();
+    const walk = (o: THREE.Object3D) => {
+      if (!o.visible) return;
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry) { m.geometry.computeBoundingBox(); one.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld); box.union(one); }
+      o.children.forEach(walk);
+    };
+    walk(this.vg);
+    return box;
   }
 
   private buildKeys() {
     const v = this.vid, V = this.V, c = V.cfg;
-    const layout: LayoutKey[] = layoutFor(variantMeta(v).layout, this.os);
+    const layout: LayoutKey[] = layoutFor(this.pad ? 'pad' : variantMeta(v).layout, this.os);
     const pal4 = ['--kb-cap', '--kb-cap-2', '--kb-cap-3', '--kb-cap-4'];
     this.byCode = {}; this.capMeshes = [];
     const keys: RigKey[] = [];
@@ -452,7 +507,7 @@ export class KeyboardRig {
       if (k.code) this.byCode[k.code] = k;
       this.capMeshes.push(C.body);
       const label = k.code ? KEY_LABELS[k.code] : undefined;
-      if (label) { k.labelEl = this.makeLabel(label); this.overlay.appendChild(k.labelEl); }
+      if (label && !this.pad) { k.labelEl = this.makeLabel(label); this.overlay.appendChild(k.labelEl); }
     });
     this.keys = keys;
     const enter = this.byCode.Enter!;
@@ -470,6 +525,13 @@ export class KeyboardRig {
     const g = c.getContext('2d')!;
     g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.textBaseline = 'middle';
     const f = st.pixel ? (sz: number) => `${Math.round(sz * 0.6)}px ${this.pixelFont}` : (sz: number, wt = 500) => `${wt} ${sz}px ${this.mono}`;
+    // Pad words share one size, set by the longest, so no key reads smaller than its neighbours.
+    let wordSize = 44;
+    keys.forEach((k, i) => {
+      if (!k.word || k.main === '↵') return;
+      g.font = f(wordSize, 700);
+      while (wordSize > 14 && g.measureText(k.word).width > sizes[i]! - 12) g.font = f((wordSize -= 2), 700);
+    });
     keys.forEach((k, i) => {
       const W = sizes[i]!, { x: ox, y: oy } = pos[i]!;
       g.save(); g.translate(ox, oy); g.beginPath(); g.rect(0, 0, W, H); g.clip();
@@ -477,7 +539,21 @@ export class KeyboardRig {
         g.globalAlpha = 0.3; g.lineWidth = 6; g.beginPath(); g.arc(W / 2, H / 2, H * 0.4, 0, Math.PI * 2); g.stroke();
         g.globalAlpha = 0.16; g.lineWidth = 3; g.beginPath(); g.arc(W / 2, H / 2, H * 0.31, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
       }
-      if (k.arrow) { g.textAlign = 'center'; g.font = f(50, 400); g.fillText(k.arrow, W / 2, H / 2 + 2); }
+      if (k.word) {
+        // Pad: the letter, then a short word, shrunk to fit the cap.
+        g.textAlign = 'center';
+        if (k.main === '↵') {
+          // The wide Enter: symbol and word side by side.
+          g.font = f(64, 600); const sw = g.measureText('↵').width;
+          g.font = f(52, 700); const ww = g.measureText(k.word).width, x0 = (W - sw - 18 - ww) / 2;
+          g.textAlign = 'left'; g.font = f(64, 600); g.fillText('↵', x0, H / 2 + 2); g.font = f(52, 700); g.fillText(k.word, x0 + sw + 18, H / 2 + 3);
+        } else {
+          g.font = f(46, 600); g.fillText(k.main ?? '', W / 2, H * 0.33);
+          g.font = f(wordSize, 700);
+          g.fillText(k.word, W / 2, H * 0.74);
+        }
+      }
+      else if (k.arrow) { g.textAlign = 'center'; g.font = f(50, 400); g.fillText(k.arrow, W / 2, H / 2 + 2); }
       else if (k.kind === 'alpha') {
         g.textAlign = 'center';
         if (k.top) { g.font = f(34, 400); g.fillText(k.top, W / 2, H * 0.31); g.font = f(40, 500); g.fillText(k.main ?? '', W / 2, H * 0.69); }
@@ -530,7 +606,8 @@ export class KeyboardRig {
     this.contactOp = num('--kb-contact-opacity', 0.3);
     this.glowK = num('--kb-glow-strength', 0.6); this.emisK = num('--kb-emissive', 0.2); this.dimK = num('--kb-dim', 0.2);
     const additive = g('--kb-glow-mode') === 'additive', auto = this.vid === 'pop' || this.vid === '8bt';
-    const INK = new THREE.Color(g('--ink') || '#1B1916'), WHITE = new THREE.Color(1, 1, 1);
+    // --accent-ink is dark in both modes; --ink flips to near-white in dark mode and vanishes on light caps.
+    const INK = this.C.legAcc, WHITE = new THREE.Color(1, 1, 1);
     const lum = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
     this.keys.forEach((k) => {
       k.c0 = k.ctok === 'acc' ? this.C.acc : C(k.ctok);
@@ -569,16 +646,19 @@ export class KeyboardRig {
     on(hero, 'pointermove', (e) => { const r = host.getBoundingClientRect(); this.ptx = ((e.clientX - r.left) / r.width) * 2 - 1; this.pty = ((e.clientY - r.top) / r.height) * 2 - 1; });
     on(hero, 'pointerleave', () => { this.ptx = 0; this.pty = 0; });
     on(c, 'pointermove', (e) => { this.pointer = { x: e.clientX, y: e.clientY }; });
-    on(c, 'pointerenter', () => this.input.set({ pointerOverKeyboard: true }));
-    on(c, 'pointerleave', () => { this.pointer = null; this.input.set({ pointerOverKeyboard: false }); });
-    on(c, 'pointerdown', (e) => {
-      const k = this.hoverKey;
-      if (!k?.code || this.swap || this.toPlay) return;
-      e.preventDefault(); c.setPointerCapture(e.pointerId); this.mouseKey = k;
-      this.input.synthetic(k.code, this.charKey(k), true, 'pointer');
-    });
-    const up = () => { const k = this.mouseKey; if (!k?.code) return; this.mouseKey = null; this.input.synthetic(k.code, this.charKey(k), false, 'pointer'); };
-    on(c, 'pointerup', up); on(c, 'pointercancel', up);
+    if (this.pad) this.bindPad(on);
+    else {
+      on(c, 'pointerenter', () => this.input.set({ pointerOverKeyboard: true }));
+      on(c, 'pointerleave', () => { this.pointer = null; this.input.set({ pointerOverKeyboard: false }); });
+      on(c, 'pointerdown', (e) => {
+        const k = this.hoverKey;
+        if (!k?.code || this.swap || this.toPlay) return;
+        e.preventDefault(); c.setPointerCapture(e.pointerId); this.mouseKey = k;
+        this.input.synthetic(k.code, this.charKey(k), true, 'pointer');
+      });
+      const up = () => { const k = this.mouseKey; if (!k?.code) return; this.mouseKey = null; this.input.synthetic(k.code, this.charKey(k), false, 'pointer'); };
+      on(c, 'pointerup', up); on(c, 'pointercancel', up);
+    }
     this.off.push(this.input.on((e) => this.onInput(e)));
     // Render while any of it is on screen; the board "has the keyboard" (Space/arrows press keys
     // instead of scrolling) while most of the hero is in view, so it works from the first key.
@@ -586,7 +666,7 @@ export class KeyboardRig {
       (es) => {
         const e = es[0];
         this.visible = !!e?.isIntersecting;
-        this.input.set({ keyboardVisible: !!e && e.intersectionRatio >= 0.6 });
+        if (!this.pad) this.input.set({ keyboardVisible: !!e && e.intersectionRatio >= 0.6 });
       },
       { threshold: [0, 0.6] },
     );
@@ -597,6 +677,56 @@ export class KeyboardRig {
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     this.off.push(() => { io.disconnect(); ro.disconnect(); mo.disconnect(); this.input.set({ keyboardVisible: false, pointerOverKeyboard: false, sequences: false }); });
   }
+  /**
+   * Pad taps: the key sinks on touch start (the same pointer-flagged pipeline as the board, so the
+   * sound plays if unmuted), and the action runs when it comes back up, at least TAP_MS later and
+   * only if the finger stayed put. touch-action: pan-y lets vertical scrolls start on the pad; the
+   * browser then cancels the pointer and the press is dropped.
+   */
+  private bindPad(on: <K extends keyof HTMLElementEventMap>(t: HTMLElement, ev: K, fn: (e: HTMLElementEventMap[K]) => void) => void) {
+    const c = this.canvas;
+    const end = (act: boolean) => {
+      const t = this.tap;
+      if (!t) return;
+      this.tap = null;
+      if (t.timer) clearTimeout(t.timer);
+      this.input.synthetic(t.k.code!, this.charKey(t.k), false, 'pointer');
+      if (act && !t.moved) this.opts.onTap?.(t.k.code!);
+    };
+    on(c, 'pointerdown', (e) => {
+      if (this.tap || this.swap || this.entering) return;
+      const k = this.pick(e.clientX, e.clientY);
+      if (!k?.code) return;
+      this.tap = { k, x: e.clientX, y: e.clientY, t0: this.now(), moved: false, timer: null };
+      this.input.synthetic(k.code, this.charKey(k), true, 'pointer');
+      if (/Android/i.test(navigator.userAgent)) navigator.vibrate?.(8);
+    });
+    on(c, 'pointermove', (e) => {
+      const t = this.tap;
+      if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) > TAP_SLOP) { t.moved = true; end(false); }
+    });
+    on(c, 'pointerup', () => {
+      const t = this.tap;
+      if (!t) return;
+      const wait = TAP_MS - (this.now() - t.t0);
+      if (wait <= 0) end(true); else t.timer = setTimeout(() => end(true), wait);
+    });
+    on(c, 'pointercancel', () => end(false));
+    const onScroll = () => {
+      const r = this.opts.container.getBoundingClientRect(), vh = innerHeight || 1;
+      this.scrollTilt = clamp(((r.top + r.height / 2) / vh - 0.5) * 2, -1, 1);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    this.off.push(() => window.removeEventListener('scroll', onScroll));
+    onScroll();
+  }
+  private pick(x: number, y: number): RigKey | null {
+    const r = this.canvas.getBoundingClientRect();
+    this.ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const hit = this.raycaster.intersectObjects(this.capMeshes, false)[0];
+    return hit ? (hit.object.userData.k as RigKey) : null;
+  }
   private charKey(k: RigKey) {
     if (k.code === 'Enter') return 'Enter';
     if (k.code === 'Escape') return 'Escape';
@@ -605,12 +735,13 @@ export class KeyboardRig {
     return k.code ?? '';
   }
   private onInput(e: InputEvent) {
+    if (!this.visible && e.type !== 'up' && e.type !== 'real') return; // nobody can see it
     if (e.type === 'down') {
       const k = this.byCode[e.code];
       if (e.repeat) { if (k) { k.self = Math.max(k.self, 0.6); k.flash = Math.max(k.flash, 0.5); } return; }
       if (k && !this.swap) this.pressKey(k, e.source === 'ghost');
       const st = this.input.getState();
-      if (!st.modHeld && !this.toPlay) {
+      if (!st.modHeld && !this.toPlay && !this.pad) {
         if (e.source === 'ghost') { if (k?.main) this.addTrail(k.main.toLowerCase(), true); }
         else if (e.key.length === 1) this.addTrail(e.key === ' ' ? '·' : e.key, false);
         else if (e.key === 'Enter') this.addTrail('↵', false);
@@ -650,6 +781,7 @@ export class KeyboardRig {
   /** Idle autoplay: after --idle-delay without real input, a silent ghost sequence (design GHOST). */
   private runAutoplay(t: number) {
     const st = this.input.getState();
+    if (this.pad) return this.padIdle(t, st.lastReal);
     if (!this.opts.autoplay || this.reduced || st.realSeen || this.entering || this.swap || this.toPlay || st.blocked) { this.stopAutoplay(); return; }
     if (!this.ap) { if (t - Math.max(st.lastReal, this.t0 + 1200) > timing.idleDelay) this.ap = { t0: t, i: 0 }; else return; }
     const el = t - this.ap.t0;
@@ -662,6 +794,19 @@ export class KeyboardRig {
       else if (a === 'mu') this.input.synthetic(mod, 'Meta', false, 'ghost');
       else { this.ap = null; this.t0 = t - 1200; this.input.set({ lastReal: t }); }
     }
+  }
+
+  /** Pad idle: now and then a silent ghost press on a random key, unless the visitor is playing. */
+  private padIdle(t: number, lastReal: number) {
+    if (!this.opts.autoplay || this.reduced || this.entering || this.swap || this.tap) return;
+    if (!this.nextGhost) this.nextGhost = t + 3000;
+    if (t < this.nextGhost) return;
+    this.nextGhost = t + PAD_IDLE_MIN + Math.random() * PAD_IDLE_SPREAD;
+    if (t - lastReal < 4000) return;
+    const k = this.keys[Math.floor(Math.random() * this.keys.length)];
+    if (!k?.code) return;
+    this.input.synthetic(k.code, this.charKey(k), true, 'ghost');
+    setTimeout(() => this.input.synthetic(k.code!, this.charKey(k), false, 'ghost'), 140);
   }
 
   /* ---------- typed output ---------- */
@@ -768,8 +913,34 @@ export class KeyboardRig {
     this.cw = w; this.ch = h;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    this.frame();
     this.applyCam(this.camP);
     this.shadowDirty = true;
+  }
+  /** Camera framing for the current container: the pad fits its footprint, the board clears the text. */
+  private frame() {
+    const cw = this.cw, ch = this.ch;
+    if (!this.pad) {
+      const f = boardFrame(cw, ch, this.opts.reserve?.() ?? 0);
+      Object.assign(this.boardCam, { dist: f.dist, ox: f.ox });
+      if (!this.toPlay) Object.assign(this.camP, this.boardCam);
+      return;
+    }
+    if (!this.padBox) return;
+    const c = this.camera, p = Object.assign(this.camP, CAM_PAD);
+    c.clearViewOffset(); c.aspect = cw / ch;
+    const b = this.padBox, pts: THREE.Vector3[] = [];
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) pts.push(new THREE.Vector3(x, y, z));
+    const span = () => {
+      this.applyCam(p);
+      let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+      pts.forEach((v) => { const q = v.clone().project(c); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
+      return { w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+    };
+    // Fill ~94% of the width / 90% of the height (room for the tilt), twice for the perspective.
+    for (let i = 0; i < 2; i++) { const sp = span(); p.dist *= Math.max(sp.w / 1.68, sp.h / 1.7); }
+    const sp = span();
+    p.ox = sp.cx / 2; p.oy = -sp.cy / 2;
   }
   private applyCam(p: Cam) {
     const c = this.camera, ce = Math.cos(p.el);
@@ -782,7 +953,10 @@ export class KeyboardRig {
     this.raf = requestAnimationFrame(this.loop);
     if (!this.visible || document.hidden) { this.last = 0; return; }
     const t = this.now();
-    if (this.last) {
+    // At rest only the slow sway and the Enter glow move: half the frames look the same.
+    const idle = t - this.activeT > IDLE_AFTER_MS;
+    if (idle && t - this.last < IDLE_FRAME_MS) return;
+    if (this.last && !idle) {
       // Adaptive DPR: drop resolution when frames run long (avg > 22ms), never above 2.
       this.frameAvg = this.frameAvg * 0.95 + (t - this.last) * 0.05;
       if (this.frameAvg > 22 && this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.25); this.renderer.setPixelRatio(this.dpr); this.resize(); this.frameAvg = 16; }
@@ -834,15 +1008,21 @@ export class KeyboardRig {
 
     if (!this.toPlay) {
       const a = R ? 1 : 1 - Math.exp(-dt / 0.18);
-      const prevY = this.board.rotation.y;
       this.px += ((R ? 0 : this.ptx) - this.px) * a; this.py += ((R ? 0 : this.pty) - this.py) * a;
       const sway = R || this.isStill ? 0 : Math.sin((t / 7000) * Math.PI * 2) * 0.014;
-      this.board.rotation.y = BASE_RY + this.px * 0.05 + sway;
-      this.board.rotation.x = this.py * 0.03 + (R || this.isStill ? 0 : Math.sin((t / 9000) * Math.PI * 2) * 0.004);
-      if (Math.abs(this.board.rotation.y - prevY) > 1e-4) moving = true;
+      const calm = R || this.isStill;
+      if (this.pad) {
+        // Gentle tilt from where the pad sits in the viewport (scroll) and the pointer.
+        this.board.rotation.y = this.px * 0.07 + sway * 1.5;
+        this.board.rotation.x = calm ? 0 : this.scrollTilt * 0.07 + this.py * 0.04 + Math.sin((t / 9000) * Math.PI * 2) * 0.006;
+      } else {
+        this.board.rotation.y = BASE_RY + this.px * 0.05 + sway;
+        this.board.rotation.x = this.py * 0.03 + (calm ? 0 : Math.sin((t / 9000) * Math.PI * 2) * 0.004);
+      }
+      if (Math.abs((R ? 0 : this.ptx) - this.px) + Math.abs((R ? 0 : this.pty) - this.py) > 0.01) this.activeT = t;
     } else {
       const el = t - this.toPlay.t0, ct = eio(clamp((el - 150) / 600));
-      for (const n of Object.keys(CAM_BOARD) as (keyof Cam)[]) this.camP[n] = lerp(CAM_BOARD[n], CAM_PLAY[n], ct);
+      for (const n of Object.keys(CAM_BOARD) as (keyof Cam)[]) this.camP[n] = lerp(this.boardCam[n], CAM_PLAY[n], ct);
       this.applyCam(this.camP);
       this.board.rotation.y = lerp(BASE_RY, 0, ct);
       moving = true;
@@ -918,13 +1098,14 @@ export class KeyboardRig {
     this.V.update?.(t, dt);
     this.contactMat.opacity = this.contactOp * this.caseOp * sv;
     const cs = 0.55 + 0.45 * sv;
-    this.contact.scale.x = ((cfg.foot[0] * cfg.fit + 4.4) / 21) * cs; this.contact.scale.y = ((cfg.foot[1] * cfg.fit + 3.7) / 10.5) * cs;
+    this.contact.scale.x = ((cfg.foot[0] * cfg.fit + this.shadowPad[0]) / 21) * cs; this.contact.scale.y = ((cfg.foot[1] * cfg.fit + this.shadowPad[1]) / 10.5) * cs;
     this.applyFade();
     this.sheenMat.opacity = this.sheenBase * this.caseOp * sv;
-    this.sheenTex.offset.x = clamp(-(this.board.rotation.y - BASE_RY) * 11, -0.9, 0.9);
+    this.sheenTex.offset.x = clamp(-(this.board.rotation.y - (this.pad ? 0 : BASE_RY)) * 11, -0.9, 0.9);
     if (!this.toPlay && cfg.trail === 'dom') { const p = this.vgToScreen(0.6, 2.4, this.minZ - 1.5); this.trail.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-50%)`; this.trail.style.opacity = String(sv); }
     else this.trail.style.opacity = '0';
-    if (moving) this.shadowDirty = true;
+    if (moving || st.modHeld || hov) this.activeT = t;
+    if (moving || Math.abs(this.board.rotation.y - this.shadowRY) > SHADOW_YAW) { this.shadowDirty = true; this.shadowRY = this.board.rotation.y; }
   }
   /** Bullet body kick (set by the variant). */
   kick = 0;
@@ -940,6 +1121,7 @@ export class KeyboardRig {
     [this.glowTex, this.dishTex, this.sheenTex, this.padTex, this.atlas, this.scene.environment].forEach((t) => t?.dispose());
     this.keyLight.shadow.map?.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.canvas.remove();
     this.overlay.remove();
   }

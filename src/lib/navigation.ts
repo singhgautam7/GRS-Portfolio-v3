@@ -1,22 +1,17 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
+import { Briefcase, Gamepad2, MessageCircle, PenLine, Route } from 'lucide-react';
+import { useNavigate } from '@/components/chrome/PageTransitions';
 
-/** Landing section ids, in order, with their human labels (for nav + scroll-spy). */
-export const SECTIONS = [
-  { id: 'home', label: 'Home' },
-  { id: 'about', label: 'About' },
-  { id: 'skills', label: 'Skills' },
-  { id: 'experience', label: 'Experience' },
-  { id: 'projects', label: 'Projects' },
-  { id: 'playground', label: 'Playground' },
-  { id: 'writing', label: 'Writing' },
-  { id: 'now', label: 'Now' },
-  { id: 'contact', label: 'Contact' },
+/** Primary destinations: the one source for the top bar, the mobile tab bar and the footer. */
+export const NAV = [
+  { href: '/projects/', label: 'Projects', icon: Briefcase },
+  { href: '/timeline/', label: 'Experience', icon: Route },
+  { href: '/blog/', label: 'Writing', icon: PenLine },
+  { href: '/playground/', label: 'Playground', icon: Gamepad2 },
+  { href: '/askme/', label: 'Ask', icon: MessageCircle },
 ] as const;
-
-export const SECTION_IDS = SECTIONS.map((s) => s.id);
 
 /** Assistant `route` values that map to a landing-section id. */
 const SECTION_BY_NAME: Record<string, string> = {
@@ -41,19 +36,13 @@ const REDUCED = () =>
   typeof window !== 'undefined' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Breathing room above a section when jumping to it (the top bar is not sticky). */
-const SCROLL_OFFSET = 32;
-
-/** Smooth-scroll to a landing section. */
+/** Smooth-scroll to a landing section. Sections carry `scroll-margin-top`, which clears the sticky bar. */
 export function scrollToSection(id: string): void {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const y = el.getBoundingClientRect().top + window.scrollY - SCROLL_OFFSET;
-  window.scrollTo({ top: y, behavior: REDUCED() ? 'auto' : 'smooth' });
+  document.getElementById(id)?.scrollIntoView({ behavior: REDUCED() ? 'auto' : 'smooth', block: 'start' });
 }
 
 export function useSiteNav() {
-  const router = useRouter();
+  const navigate = useNavigate();
 
   const goSection = useCallback(
     (id: string) => {
@@ -63,15 +52,17 @@ export function useSiteNav() {
         } else {
           scrollToSection(id);
         }
-        history.replaceState(null, '', id === 'home' ? '/' : `/#${id}`);
+        // pushState so Back returns to the previous section (skipped when nothing changes).
+        const hash = id === 'home' ? '' : `#${id}`;
+        if (window.location.hash !== hash) history.pushState(null, '', `/${hash}`);
       } else {
-        router.push(id === 'home' ? '/' : `/#${id}`);
+        navigate(id === 'home' ? '/' : `/#${id}`);
       }
     },
-    [router],
+    [navigate],
   );
 
-  const goPage = useCallback((path: string) => router.push(path), [router]);
+  const goPage = useCallback((path: string) => navigate(path), [navigate]);
 
   /**
    * Resolve an assistant `route` value: a named section, a named page, or a raw
@@ -84,17 +75,17 @@ export function useSiteNav() {
         if (path === '/' && hash) {
           goSection(hash);
         } else {
-          router.push(value);
+          navigate(value);
         }
         return;
       }
       if (SECTION_BY_NAME[value]) {
         goSection(SECTION_BY_NAME[value]);
       } else if (PAGE_BY_NAME[value]) {
-        router.push(PAGE_BY_NAME[value]);
+        navigate(PAGE_BY_NAME[value]);
       }
     },
-    [goSection, router],
+    [goSection, navigate],
   );
 
   return { goSection, goPage, goRouteValue };

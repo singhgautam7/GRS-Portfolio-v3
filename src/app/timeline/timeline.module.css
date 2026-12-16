@@ -1,0 +1,241 @@
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-10);
+  padding: 0;
+  border: none;
+}
+.filterKey {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--cap-ui-bg);
+  color: var(--ink-2);
+  box-shadow: var(--cap-ui-raised);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease-press),
+    box-shadow var(--dur-fast) var(--ease-press),
+    color var(--dur-fast) var(--ease-out);
+}
+.filterKey:hover {
+  color: var(--ink);
+}
+.filterKey:has(:checked) {
+  transform: translateY(var(--key-travel));
+  box-shadow: var(--cap-ui-pressed);
+  color: var(--accent-text);
+}
+.filterKey:has(:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.filter:has([value='career']:checked) ~ .track .project,
+.filter:has([value='projects']:checked) ~ .track .career {
+  display: none;
+}
+
+/* Colour is carried by a dot, never by text, so every label stays AA on its surface. */
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+}
+.dot[data-kind='PROJECT'] { border-color: var(--ink-2); }
+.dot[data-kind='CERT'] { border-color: var(--ok); }
+.dot[data-kind='LIFE'] { border-color: var(--warn); }
+
+.track {
+  position: relative;
+  padding-left: var(--s-10);
+}
+.rail,
+.fill {
+  position: absolute;
+  left: 7px;
+  top: var(--s-2);
+  bottom: var(--s-2);
+  width: 2px;
+  border-radius: 1px;
+}
+.rail {
+  background: var(--line-2);
+}
+/* The accent line draws itself with the page scroll where the browser can; elsewhere it is hidden
+   and the plain rail is the line. */
+.fill {
+  display: none;
+  background: var(--accent);
+  transform-origin: top;
+}
+@supports (animation-timeline: scroll()) {
+  .fill {
+    display: block;
+    transform: scaleY(0);
+    animation: draw linear both;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes draw {
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  position: relative;
+}
+.node {
+  position: absolute;
+  left: calc(-1 * var(--s-10) + 2px);
+  top: var(--s-6);
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 0 0 4px var(--bg);
+}
+.node[data-kind='PROJECT'] { border-color: var(--ink-2); }
+.node[data-kind='CERT'] { border-color: var(--ok); }
+.node[data-kind='LIFE'] { border-color: var(--warn); }
+.major .node {
+  background: var(--accent);
+}
+.major .node[data-kind='PROJECT'] { background: var(--ink-2); }
+.major .node[data-kind='CERT'] { background: var(--ok); }
+.major .node[data-kind='LIFE'] { background: var(--warn); }
+
+.card {
+  position: relative;
+  padding: var(--s-5) var(--s-6);
+  animation: appear var(--dur-base) var(--ease-out); /* replays when a filter shows the entry again */
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.item:not(.major) .card {
+  padding: var(--s-3) var(--s-5);
+  background: transparent;
+  border-color: var(--line);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  letter-spacing: var(--tr-label);
+}
+.item:not(.major) .head {
+  margin-bottom: var(--s-2);
+  color: var(--ink-3);
+}
+.chipDot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.title {
+  margin: 0;
+  font-size: var(--fs-lead);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tr-heading);
+  line-height: var(--lh-snug);
+}
+.item:not(.major) .title {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+}
+.stretch {
+  color: inherit;
+  text-decoration: none;
+}
+.stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.stretch:focus-visible {
+  outline: none;
+}
+.card:has(.stretch:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.org {
+  margin: var(--s-1) 0 0;
+  color: var(--accent-text);
+  font-size: var(--fs-small);
+}
+.item:not(.major) .org {
+  color: var(--ink-3);
+}
+.desc {
+  margin: var(--s-3) 0 0;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-body);
+}
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.points li {
+  display: flex;
+  gap: var(--s-3);
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-body);
+}
+.points li::before {
+  content: '→';
+  flex: none;
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+}
+@media (max-width: 640px) {
+  .track {
+    padding-left: var(--s-8);
+  }
+  .node {
+    left: calc(-1 * var(--s-8) + 2px);
+  }
+  .card {
+    padding: var(--s-4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill,
+  .card {
+    animation: none;
+    transform: none;
+  }
+  .filterKey {
+    transition: none;
+  }
+}

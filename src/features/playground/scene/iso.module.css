@@ -11,7 +11,7 @@
   filter: brightness(1.04);
 }
 .pulse {
-  animation: isoPulse 1s ease-in-out infinite;
+  animation: isoPulse var(--dur-xslow) var(--ease-in-out) infinite;
 }
 @keyframes isoPulse {
   50% {
@@ -50,4 +50,13 @@
 }
 .labelSub[data-bad='true'] {
   color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+  .node[data-selectable='true']:hover path:first-child {
+    filter: none;
+  }
 }

@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { MessageCircle, X } from 'lucide-react';
 import { useChrome } from '@/components/chrome/ChromeContext';
-import { Dialog } from '@/components/ui/Dialog';
+import { Button } from '@/components/ui/Button';
+import { useNavigate } from '@/components/chrome/PageTransitions';
 import { useSiteNav } from '@/lib/navigation';
 import { stats } from '@/lib/stats';
 import { SITE } from '@/lib/site';
 import { prefersReducedMotion } from '@/lib/reduced-motion';
+import { dur } from '@/lib/tokens';
 import { askEntries, matchAsk } from './answers';
 import type { AskAction, AskAnswer } from './answers';
 import s from './ask.module.css';
@@ -21,17 +22,15 @@ interface WidgetThreadItem extends AskAnswer {
 }
 
 const ctx = { appsShipped: stats.appsShipped, email: SITE.email };
-const MOBILE = '(max-width: 1023px), (hover: none) and (pointer: coarse)';
 
-/** Floating "Ask about me": a panel on desktop, a bottom sheet on mobile. */
+/** Floating "Ask about me" panel. Desktop only; mobile uses the /askme page. */
 export default function AskWidget() {
   const { askOpen, setAskOpen, toast } = useChrome();
   const { goSection } = useSiteNav();
-  const router = useRouter();
+  const navigate = useNavigate();
   const [thread, setThread] = useState<WidgetThreadItem[]>([]);
   const [fallback, setFallback] = useState(false);
   const [text, setText] = useState('');
-  const [mobile, setMobile] = useState(false);
   const [fabVisible, setFabVisible] = useState(true);
   const [sendingId, setSendingId] = useState<string | null>(null);
 
@@ -48,26 +47,17 @@ export default function AskWidget() {
 
   const close = useCallback(() => {
     setAskOpen(false);
-    if (!mobile) fab.current?.focus();
-  }, [mobile, setAskOpen]);
+    fab.current?.focus();
+  }, [setAskOpen]);
 
-  // Mobile detection
+  // Initial focus
   useEffect(() => {
-    const mq = matchMedia(MOBILE);
-    setMobile(mq.matches);
-    const on = () => setMobile(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
+    if (askOpen) panel.current?.querySelector<HTMLElement>('button, input')?.focus();
+  }, [askOpen]);
 
-  // Focus trap / initial focus on desktop
+  // Click outside to close
   useEffect(() => {
-    if (askOpen && !mobile) panel.current?.querySelector<HTMLElement>('button, input')?.focus();
-  }, [askOpen, mobile]);
-
-  // Click outside to close on desktop
-  useEffect(() => {
-    if (!askOpen || mobile) return;
+    if (!askOpen) return;
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
@@ -76,7 +66,7 @@ export default function AskWidget() {
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [askOpen, mobile, close]);
+  }, [askOpen, close]);
 
   // Hide FAB when scrolling down, show FAB when scrolling up (only when chat is closed)
   useEffect(() => {
@@ -175,13 +165,13 @@ export default function AskWidget() {
 
     setSendingId(c.id);
 
-    // Pill glides up over 140ms, then commits message to thread and collapses width
+    // Pill glides up over --dur-fast, then commits message to thread and collapses width
     sendTimer.current = setTimeout(() => {
       askItem(c);
       sendTimer.current = setTimeout(() => {
         setSendingId(null);
-      }, 140);
-    }, 140);
+      }, dur.fast);
+    }, dur.fast);
   };
 
   const ask = () => {
@@ -207,11 +197,10 @@ export default function AskWidget() {
     } else if ('email' in act) {
       void navigator.clipboard?.writeText(SITE.email).catch(() => {});
       toast('Email copied');
-    } else if ('resume' in act) window.location.href = SITE.resumeUrl;
-    else if ('link' in act) window.open(act.link, '_blank', 'noopener,noreferrer');
+    } else if ('link' in act) window.open(act.link, '_blank', 'noopener,noreferrer');
     else {
       setAskOpen(false);
-      router.push(act.route);
+      navigate(act.route);
     }
   };
 
@@ -223,26 +212,20 @@ export default function AskWidget() {
           <h2 className={s.title}>Ask about me</h2>
           <span className={s.sub}>Tap a question. Quick answers about my work.</span>
         </div>
-        {mobile ? (
+        <div className={s.headActions}>
+          <Link href="/askme/" className={s.full} onClick={() => setAskOpen(false)}>
+            full page ↗
+          </Link>
           <button type="button" className={s.close} aria-label="Close" onClick={close}>
-            <X size={18} />
+            <X size={16} />
           </button>
-        ) : (
-          <div className={s.headActions}>
-            <Link href="/askme" className={s.full} onClick={() => setAskOpen(false)}>
-              full page ↗
-            </Link>
-            <button type="button" className={s.close} aria-label="Close" onClick={close}>
-              <X size={16} />
-            </button>
-          </div>
-        )}
+        </div>
       </div>
       <div ref={bodyRef} className={s.body} aria-live="polite">
         {thread.map((t) => {
           const isDone = !t.pending && t.shown === t.a;
           return (
-            <div key={t.key} style={{ display: 'contents' }}>
+            <div key={t.key} className={s.turn}>
               <div className={s.q}>{t.q}</div>
               <div className={s.a}>
                 {t.pending ? (
@@ -258,9 +241,9 @@ export default function AskWidget() {
                   </span>
                 )}
                 {isDone && t.cta && t.act && (
-                  <button type="button" className={s.cta} onClick={() => run(t.act!)}>
-                    {t.cta} <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>→</span>
-                  </button>
+                  <Button className={s.cta} onClick={() => run(t.act!)}>
+                    {t.cta} <span aria-hidden>→</span>
+                  </Button>
                 )}
               </div>
             </div>
@@ -319,29 +302,23 @@ export default function AskWidget() {
         {askOpen ? <X size={16} /> : <MessageCircle size={16} />}
         {askOpen ? 'Close' : 'Ask about me'}
       </button>
-      {mobile ? (
-        <Dialog open={askOpen} onClose={close} label="Ask about me" variant="sheet" className={s.sheet}>
+      {/* Stays mounted once opened so closing can ease out too. */}
+      {(askOpen || everOpen.current) && (
+        <div
+          ref={panel}
+          id="ask-panel"
+          role="dialog"
+          aria-label="Ask about me"
+          aria-hidden={!askOpen}
+          inert={!askOpen}
+          data-open={askOpen}
+          className={s.panel}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') close();
+          }}
+        >
           {content}
-        </Dialog>
-      ) : (
-        // Stays mounted once opened so closing can ease out too.
-        (askOpen || everOpen.current) && (
-          <div
-            ref={panel}
-            id="ask-panel"
-            role="dialog"
-            aria-label="Ask about me"
-            aria-hidden={!askOpen}
-            inert={!askOpen}
-            data-open={askOpen}
-            className={s.panel}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') close();
-            }}
-          >
-            {content}
-          </div>
-        )
+        </div>
       )}
     </>
   );
