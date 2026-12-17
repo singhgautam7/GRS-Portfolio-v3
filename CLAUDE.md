@@ -20,7 +20,8 @@ runtime API calls or keys in the bundle.
 - **Visuals, motion and sound: the design wins.** Use its exact values; never invent, "improve" or
   approximate. Numbers in prompts are fallbacks only when the design is silent.
 - **Behaviour, architecture, performance, accessibility, testing: the build prompt wins.**
-- Newer handoff beats older: two modes only (light = signal orange, dark = neon green). No palette
+- Newer handoff beats older: two modes only (light = signal orange, dark = neon violet; the owner
+  replaced the handoff's neon green on 2026-12-17). No palette
   picker. Older screenshots in `specs/design/**/shots/` are superseded.
 - Gaps: pick what is most consistent with the design and list it under "Design gaps" in the phase
   summary. Conflicts in behaviour or scope: stop and ask.
@@ -38,8 +39,8 @@ runtime API calls or keys in the bundle.
 - Use `--accent` for fills only; text/icons on surfaces use `--accent-text` (AA in both modes).
 - `<html data-theme data-os>` is set before first paint by the inline script in
   `components/providers/ThemeProvider.tsx` (OS scheme by default, stored toggle overrides).
-- The legacy token aliases block in `globals.css` exists only for pre-refresh components; delete
-  it once they are restyled.
+- The site's signature motion is a key press: anything clickable rises on hover and sinks on press
+  using `--key-rise`, `--key-travel`, `--key-edge`. Lists stagger with `--stagger-item`.
 - Fonts are bundled via `next/font/local` (`src/styles/fonts.ts`). No runtime asset fetches of any
   kind: fonts, env maps, textures, models and sounds are all bundled.
 
@@ -49,7 +50,21 @@ runtime API calls or keys in the bundle.
   localStorage with `schemaVersion`), content/assistant/search modules.
 - `src/components/ui/`: shared primitives, built first, used by every feature: `Keycap2D` (+
   `ModKey`), `Button`, `Chip`, `Dialog` (native `<dialog>`, center or sheet), `Tooltip`,
-  `SectionMarker`. `Keycap2D` is the only 2D keycap.
+  `SectionMarker`, `Card`, `Reveal`, `Page`. `Keycap2D` is the only 2D keycap.
+- Every inner page renders inside `<Page>` (one width, one `<main id="main">`, one h1) and gets its
+  title, canonical and link preview from `pageMetadata()` in `src/lib/metadata.ts`. A new route also
+  needs an OG image in `scripts/generate-og.ts` and an entry in `sitemap.ts`.
+- `/playground/` has the site bars; a scenario (`/playground/#free`) has its own header.
+  `html[data-scene]` switches them.
+- `NAV` in `src/lib/navigation.ts` feeds the top bar and the phone tab bar (`TabBar`). Landing
+  section numbers also appear in `CommandPalette.tsx`: change both together.
+- `/resume/` is the readable resume, built from `content/jobs` (engineering roles only). The PDF in
+  `public/` is a separate file: replace it when the resume changes, always without the phone number.
+- Navigate in code with `useNavigate` (`components/chrome/PageTransitions.tsx`), not `router.push`,
+  so the page transition runs, and a slow route shows `RouteSkeleton`. Only cards morph (View
+  Transition); header links swap the page cleanly while the bar stays live. Nav highlights
+  read `useShownPath()`, not `usePathname`. `data-vt` marks a card, `data-vt-cover` its picture and
+  `data-vt-target` the title block it grows into.
 - OS legends: render `<ModKey />`, never branch on OS in render (CSS picks via `html[data-os]`).
 - `src/input/` global keyboard layer · `src/audio/` sound engine · `src/features/`: `chrome`
   (top bar, footer, toast), `hero`, `keyboards` (`core/rig.ts`, `core/layouts.ts`,
@@ -63,6 +78,23 @@ runtime API calls or keys in the bundle.
 - 3D uses plain three.js (the design rig ported to TS), not React Three Fiber + drei.
 - Caps are per-key meshes with one shared legend atlas, not InstancedMesh (~25 draw calls).
 - The playground scene is the design's isometric SVG, not an R3F orthographic scene.
+- Phones get their own 3D macropad (`PadKeyboard`, `layoutPad`: six keys + Enter) instead of only
+  the design's CSS cluster. The CSS keys stay underneath as the real links and no-WebGL fallback.
+- Playground: phones also show the goal and the component row (the design's phone frame had no way to
+  win); the rail lists only components the engine models (no DNS, gateway, functions, object storage
+  or pub/sub); a scenario's back button and Esc go to the scenario list, not the home page.
+- Playground sliders and the goal bar fill with `--accent` (owner decision, 2026-12-17), not the
+  design's ok/warn/danger tones; health shows in the blocks, metrics and goal instead.
+- Playground extras the design does not have: a briefing before timed scenarios (`isTimed`), a score
+  for winning cheaply (best kept in `localStorage`, `grs:playground`), share links
+  (`scenarios/share.ts`, the setup lives in the hash), 2× speed, Space to pause, and the scenarios
+  `cache-down` and `budget`. The traffic slider always drags; `trafficFloor` stops a player dodging
+  a burst or failure with it. Advice shown on failure must be covered by an engine test.
+- Sound is on by default (owner's commit 373d0b3); it still needs a real gesture to start. Keys
+  sound only while the landing hero is on screen (`heroInView`), never on other pages.
+- Landing order is projects first: Projects, Playground, Experience, Skills, About, Writing, Now,
+  Contact.
+- Dark lettering on light caps (Bubble, Arcade) uses `--accent-ink`: `--ink` is light in dark mode.
 - Keyboard selector is the design's dropdown listbox + mute key (7d), not a chip radio group.
 
 ## Input layer rules
@@ -93,7 +125,7 @@ runtime API calls or keys in the bundle.
 ## Audio
 
 - Web Audio, one shared `AudioContext`, created/resumed only after a real gesture and only when
-  unmuted. Muted by default. Ghost input is always silent. Suspend when the tab is hidden.
+  unmuted. On by default. Ghost input is always silent. Suspend when the tab is hidden.
 - Sounds are synthesised in code (port from `specs/design/**/keyboard3d.js`). Round-robin pitch,
   polyphony caps (drop oldest). Audio subscribes to the input store; rendering never calls audio.
 
@@ -117,5 +149,6 @@ runtime API calls or keys in the bundle.
 - No `any` without a comment saying why. ESLint and `tsc` clean.
 - No "AI" / "assistant" / "on-device assistant" wording in user-facing copy or metadata.
 - No coloured emoji (lucide icons in currentColor); no en/em dashes in user-facing strings.
-- Experience years are computed from `SITE.experienceStart`, never hardcoded.
+- Experience years are computed from `SITE.experienceStart`, never hardcoded. It
+  starts at the first engineering job (Oct 2019), as on the resume.
 - `content.ts` imports Velite JSON directly (`#content/x.json`), not through the index re-export.

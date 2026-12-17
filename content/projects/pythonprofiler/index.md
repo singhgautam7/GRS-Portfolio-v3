@@ -5,10 +5,10 @@ type: 'OSS'
 featured: false
 tech: ['Python']
 github: 'https://github.com/singhgautam7/Python-GoldMine/tree/master/python_profiler'
-excerpt: 'Finds total function execution time and the slowest snippets.'
+excerpt: 'Measures total function execution time and finds the slowest snippets.'
 timeline: false
 major: false
 ---
 
-A lightweight profiler that finds total function execution time and surfaces the
+A lightweight profiler that measures total function execution time and surfaces the
 slowest snippets.

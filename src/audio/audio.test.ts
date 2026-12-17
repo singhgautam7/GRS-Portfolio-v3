@@ -43,6 +43,7 @@ function setup(initial: Partial<KbPrefs> = {}) {
   const store = { get: () => prefs, subscribe: (f: () => void) => (subs.add(f), () => subs.delete(f)) };
   const input = createInputLayer({ os: 'mac' });
   const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+  input.set({ heroInView: true });
   connectAudio(input, store, engine, doc);
   const setPrefs = (p: Partial<KbPrefs>) => {
     prefs = { ...prefs, ...p };
@@ -74,6 +75,18 @@ describe('audio', () => {
     r.setPrefs({ muted: false });
     expect(r.created()).toBe(1);
     expect(r.fake.started.length).toBeGreaterThan(0);
+  });
+
+  test('away from the hero: real keys and shortcuts make no context and no sound', () => {
+    const r = setup();
+    r.input.set({ heroInView: false });
+    r.input.fire('palette');
+    r.setPrefs({ muted: true });
+    r.setPrefs({ muted: false });
+    expect(r.created()).toBe(0);
+    r.input.set({ heroInView: true });
+    r.input.fire('palette');
+    expect(r.created()).toBe(1);
   });
 
   test('ghost input stays silent', () => {

@@ -1,95 +1,71 @@
 /**
- * Build-time favicon generation from the GRS "G" mark (src/app/icon.svg).
- * Produces crisp raster assets that Next App Router auto-wires:
- *   - src/app/apple-icon.png (180x180)
- *   - src/app/favicon.ico    (32 + 16, PNG-embedded ICO)
- *
- * Rendered with @resvg/resvg-js using the cached IBM Plex Mono font so the "G"
- * is on-brand and font-independent. The committed icon.svg remains the scalable
- * favicon. If the font cannot be fetched (offline), generation is skipped.
+ * Build-time icon generation from the site mark: a dark keycap with a neon violet G, colours parsed
+ * from the dark block of src/styles/tokens.css. The G is a stroked path, so no font is involved.
+ * Writes src/app/icon.svg, apple-icon.png (180), favicon.ico (48/32/16) and, for the web manifest,
+ * public/icons/icon-{192,512}.png and icon-maskable-{192,512}.png.
+ * Run with `bun run icons`; the outputs are committed.
  */
 import { Resvg } from '@resvg/resvg-js';
-import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const APP_DIR = join(process.cwd(), 'src', 'app');
-const CACHE_DIR = join(process.cwd(), '.cache', 'fonts');
-const MONO_URL =
-  'https://cdn.jsdelivr.net/fontsource/fonts/ibm-plex-mono@latest/latin-600-normal.ttf';
+const ROOT = process.cwd();
 
-async function exists(p: string): Promise<boolean> {
-  try {
-    await access(p);
-    return true;
-  } catch {
-    return false;
-  }
+async function darkTokens(): Promise<Record<string, string>> {
+  const css = await readFile(join(ROOT, 'src', 'styles', 'tokens.css'), 'utf8');
+  const block = css.match(/\[data-theme="dark"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+  const vars: Record<string, string> = {};
+  for (const m of block.matchAll(/--([\w-]+):\s*([^;]+);/g)) vars[m[1]!] = m[2]!.trim();
+  return vars;
 }
 
-async function monoFont(): Promise<Buffer> {
-  const cached = join(CACHE_DIR, 'mono-600.ttf');
-  if (await exists(cached)) return readFile(cached);
-  const res = await fetch(MONO_URL);
-  if (!res.ok) throw new Error(`font fetch -> ${res.status}`);
-  const buf = Buffer.from(await res.arrayBuffer());
-  await mkdir(CACHE_DIR, { recursive: true });
-  await writeFile(cached, buf);
-  return buf;
+/** 64x64 mark. `bleed` fills the whole square with the page colour and shrinks the keycap into the maskable safe zone. */
+function mark(t: Record<string, string | undefined>, bleed: boolean): string {
+  const key = `
+    <rect width="64" height="64" rx="14" fill="${t['kb-case']}"/>
+    <rect x="4" y="3" width="56" height="51" rx="11" fill="${t['kb-cap']}" stroke="${t.line}" stroke-width="1"/>
+    <path d="M42.7 21 A13 13 0 1 0 45 30 H33" fill="none" stroke="${t.accent}" stroke-width="7" stroke-linejoin="miter"/>`;
+  const body = bleed
+    ? `<rect width="64" height="64" fill="${t.bg}"/><g transform="translate(10.4 10.4) scale(.675)">${key}</g>`
+    : key;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${body}</svg>`;
 }
 
-function renderPng(svg: string, size: number, fontPath: string): Buffer {
-  const r = new Resvg(svg, {
-    fitTo: { mode: 'width', value: size },
-    font: { fontFiles: [fontPath], loadSystemFonts: false, defaultFontFamily: 'IBM Plex Mono' },
-  });
-  return Buffer.from(r.render().asPng());
-}
+const png = (svg: string, size: number) =>
+  Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng());
 
-/** Minimal ICO container embedding one or more PNG images. */
+/** Minimal ICO container embedding PNG images. */
 function buildIco(images: Array<{ size: number; png: Buffer }>): Buffer {
   const header = Buffer.alloc(6);
-  header.writeUInt16LE(0, 0); // reserved
   header.writeUInt16LE(1, 2); // type: icon
   header.writeUInt16LE(images.length, 4);
-
-  const entries: Buffer[] = [];
   let offset = 6 + images.length * 16;
-  for (const { size, png } of images) {
+  const entries = images.map(({ size, png: data }) => {
     const e = Buffer.alloc(16);
-    e.writeUInt8(size >= 256 ? 0 : size, 0); // width
-    e.writeUInt8(size >= 256 ? 0 : size, 1); // height
-    e.writeUInt8(0, 2); // palette
-    e.writeUInt8(0, 3); // reserved
+    e.writeUInt8(size, 0);
+    e.writeUInt8(size, 1);
     e.writeUInt16LE(1, 4); // color planes
     e.writeUInt16LE(32, 6); // bits per pixel
-    e.writeUInt32LE(png.length, 8);
+    e.writeUInt32LE(data.length, 8);
     e.writeUInt32LE(offset, 12);
-    entries.push(e);
-    offset += png.length;
-  }
+    offset += data.length;
+    return e;
+  });
   return Buffer.concat([header, ...entries, ...images.map((i) => i.png)]);
 }
 
-async function main() {
-  let fontBuf: Buffer;
-  const fontPath = join(CACHE_DIR, 'mono-600.ttf');
-  try {
-    fontBuf = await monoFont();
-    await writeFile(fontPath, fontBuf);
-  } catch (err) {
-    console.warn(`[icons] skipped (font unavailable): ${(err as Error).message}`);
-    return;
-  }
+const t = await darkTokens();
+for (const k of ['bg', 'line', 'accent', 'kb-case', 'kb-cap']) if (!t[k]) throw new Error(`token --${k} missing in tokens.css dark block`);
+const any = mark(t, false);
+const bleed = mark(t, true);
+const out = join(ROOT, 'public', 'icons');
+await mkdir(out, { recursive: true });
 
-  const svg = await readFile(join(APP_DIR, 'icon.svg'), 'utf8');
-
-  await writeFile(join(APP_DIR, 'apple-icon.png'), renderPng(svg, 180, fontPath));
-  const ico = buildIco([
-    { size: 32, png: renderPng(svg, 32, fontPath) },
-    { size: 16, png: renderPng(svg, 16, fontPath) },
-  ]);
-  await writeFile(join(APP_DIR, 'favicon.ico'), ico);
-  console.log('[icons] generated apple-icon.png + favicon.ico');
+await writeFile(join(ROOT, 'src', 'app', 'icon.svg'), any);
+await writeFile(join(ROOT, 'src', 'app', 'apple-icon.png'), png(bleed, 180));
+await writeFile(join(ROOT, 'src', 'app', 'favicon.ico'), buildIco([48, 32, 16].map((size) => ({ size, png: png(any, size) }))));
+for (const size of [192, 512]) {
+  await writeFile(join(out, `icon-${size}.png`), png(any, size));
+  await writeFile(join(out, `icon-maskable-${size}.png`), png(bleed, size));
 }
-
-main().catch((err) => console.warn(`[icons] generation failed: ${(err as Error).message}`));
+console.log('[icons] generated icon.svg, apple-icon.png, favicon.ico, public/icons/*');

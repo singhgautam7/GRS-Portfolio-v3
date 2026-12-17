@@ -160,6 +160,20 @@ describe('input layer', () => {
     expect(r.send('keydown', ' ', 'Space').defaultPrevented).toBe(true);
   });
 
+  test('space plays and pauses only where that is handled, also right after dragging a slider', () => {
+    const r = rig('mac');
+    const slider = { tagName: 'INPUT', type: 'range' };
+    let n = 0;
+    const off = r.layer.handle('play', () => n++);
+    expect(r.send('keydown', ' ', 'Space').defaultPrevented).toBe(true);
+    expect(r.send('keydown', ' ', 'Space', { target: slider }).defaultPrevented).toBe(true);
+    expect(n).toBe(2);
+    r.send('keydown', ' ', 'Space', { target: { tagName: 'BUTTON' } });
+    r.send('keydown', ' ', 'Space', { target: { tagName: 'INPUT', type: 'text' } });
+    expect(n).toBe(2);
+    off();
+    expect(r.send('keydown', ' ', 'Space').defaultPrevented).toBe(false);
+  });
   test('space on a focused button or listbox keeps its native behaviour', () => {
     const r = rig('mac');
     r.layer.set({ keyboardVisible: true });

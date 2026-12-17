@@ -8,6 +8,14 @@ export const fmtPct = (n: number) => `${n.toFixed(1)}%`;
 export const fmtCost = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 export const fmtClock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+/** The result card's score: winning is the start, winning cheaply is the game. */
+export function scoreLine(cost: number, best: number | null): string {
+  const solved = `Solved for ${fmtCost(cost)} a month`;
+  if (best === null) return `${solved}. Can you beat it?`;
+  if (cost < best) return `${solved}, ${fmtCost(best - cost)} less than your last best. Can you beat it?`;
+  return cost === best ? `${solved}, the same as your best.` : `${solved}. Your best is ${fmtCost(best)}.`;
+}
+
 export type Tone = 'ok' | 'warn' | 'bad' | 'ink';
 /** Fills and strokes (dots, sparklines). */
 export const toneVar: Record<Tone, string> = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--danger)', ink: 'var(--ink-3)' };

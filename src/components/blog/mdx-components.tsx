@@ -3,27 +3,18 @@
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
-const mono = 'var(--font-mono)';
-
 /**
  * Larger lead paragraph for the opening line of a post. Rendered as a div (not a
  * p) because MDX wraps the inner text in its own <p>, and <p><p> is invalid.
  */
 function Lead({ children }: { children: ReactNode }) {
-  return (
-    <div
-      className="grs-lead"
-      style={{ fontSize: 18, lineHeight: 1.7, color: 'var(--ink)', fontWeight: 500, margin: '0 0 18px' }}
-    >
-      {children}
-    </div>
-  );
+  return <div className="grs-lead">{children}</div>;
 }
 
 const CALLOUTS = {
-  note: { label: 'Note', icon: '◆', accent: 'var(--accent)', bg: 'rgba(90,160,255,0.07)' },
-  tip: { label: 'Tip', icon: '✦', accent: 'var(--ok)', bg: 'rgba(70,209,139,0.07)' },
-  warning: { label: 'Warning', icon: '▲', accent: 'var(--warn)', bg: 'rgba(245,180,90,0.08)' },
+  note: { label: 'Note', icon: '◆' },
+  tip: { label: 'Tip', icon: '✦' },
+  warning: { label: 'Warning', icon: '▲' },
 } as const;
 
 type CalloutVariant = keyof typeof CALLOUTS;
@@ -40,33 +31,13 @@ function Callout({
 }) {
   const c = CALLOUTS[type] ?? CALLOUTS.note;
   return (
-    <div
-      style={{
-        background: c.bg,
-        border: '1px solid var(--line)',
-        borderLeft: `2.5px solid ${c.accent}`,
-        borderRadius: '0 12px 12px 0',
-        padding: '16px 20px',
-        margin: '8px 0 24px',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 7 }}>
-        <span style={{ fontSize: 15 }}>{c.icon}</span>
-        <span
-          style={{
-            fontFamily: mono,
-            fontSize: 11,
-            letterSpacing: '0.12em',
-            textTransform: 'uppercase',
-            color: c.accent,
-            fontWeight: 600,
-          }}
-        >
-          {c.label}
-        </span>
+    <div className="grs-callout" data-variant={type}>
+      <div className="grs-callout-head">
+        <span aria-hidden>{c.icon}</span>
+        <span>{c.label}</span>
       </div>
-      {title && <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>{title}</div>}
-      <div style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--ink-2)' }}>{children}</div>
+      {title && <div className="grs-callout-title">{title}</div>}
+      <div className="grs-callout-body">{children}</div>
     </div>
   );
 }
@@ -79,31 +50,10 @@ function H2({ id, children }: { id?: string; children?: ReactNode }) {
     navigator.clipboard?.writeText(`${location.href.split('#')[0]}#${id}`).catch(() => undefined);
   };
   return (
-    <h2
-      id={id}
-      className="grs-h2"
-      style={{
-        position: 'relative',
-        fontWeight: 700,
-        fontSize: 'clamp(21px,3vw,27px)',
-        letterSpacing: '-0.01em',
-        margin: '38px 0 13px',
-        scrollMarginTop: 80,
-        display: 'flex',
-        alignItems: 'baseline',
-        gap: 10,
-        color: 'var(--ink)',
-      }}
-    >
+    <h2 id={id} className="grs-h2">
       {children}
       {id && (
-        <a
-          href={`#${id}`}
-          onClick={copy}
-          className="grs-anchor"
-          aria-label="Link to this section"
-          style={{ color: 'var(--accent-text)', textDecoration: 'none', fontFamily: mono, fontSize: '0.62em', cursor: 'pointer' }}
-        >
+        <a href={`#${id}`} onClick={copy} className="grs-anchor" aria-label="Link to this section">
           #
         </a>
       )}
@@ -113,10 +63,7 @@ function H2({ id, children }: { id?: string; children?: ReactNode }) {
 
 function H3({ id, children }: { id?: string; children?: ReactNode }) {
   return (
-    <h3
-      id={id}
-      style={{ fontWeight: 600, fontSize: 'clamp(18px,2.4vw,22px)', margin: '28px 0 10px', scrollMarginTop: 80, color: 'var(--ink)' }}
-    >
+    <h3 id={id} className="grs-h3">
       {children}
     </h3>
   );

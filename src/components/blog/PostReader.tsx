@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Card } from '@/components/ui/Card';
+import { Chip } from '@/components/ui/Chip';
+import { Page } from '@/components/ui/Page';
 import { MDXContent } from './MDXContent';
 import '@/components/blog/blog.css';
-
-const mono = 'var(--font-mono)';
+import s from './reader.module.css';
 
 export interface TocItem {
   title: string;
@@ -16,8 +17,6 @@ export interface TocItem {
 export interface PostNeighbour {
   slug: string;
   title: string;
-  displayDate?: string;
-  readingTime?: string;
 }
 
 export interface PostReaderProps {
@@ -32,6 +31,8 @@ export interface PostReaderProps {
   prev?: PostNeighbour;
   next?: PostNeighbour;
   related: PostNeighbour[];
+  /** The project this post is about, if any. */
+  project?: { slug: string; title: string };
 }
 
 export function PostReader({
@@ -46,10 +47,13 @@ export function PostReader({
   prev,
   next,
   related,
+  project,
 }: PostReaderProps) {
   const [active, setActive] = useState(toc[0]?.url.replace('#', '') ?? '');
+  const [bar, setBar] = useState({ y: 0, h: 0 });
+  const listRef = useRef<HTMLDivElement | null>(null);
 
-  // Scroll-spy over the rendered headings.
+  // Scroll-spy over the rendered headings; the threshold is the headings' own scroll margin.
   useEffect(() => {
     if (toc.length === 0) return;
     const ids = toc.map((t) => t.url.replace('#', ''));
@@ -57,7 +61,7 @@ export function PostReader({
       let current = ids[0] ?? '';
       for (const id of ids) {
         const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= 120) current = id;
+        if (el && el.getBoundingClientRect().top <= parseFloat(getComputedStyle(el).scrollMarginTop) + 2) current = id;
       }
       setActive(current);
     };
@@ -66,178 +70,83 @@ export function PostReader({
     return () => window.removeEventListener('scroll', onScroll);
   }, [toc]);
 
-  const goHeading = (url: string) => {
-    const el = document.getElementById(url.replace('#', ''));
-    if (!el) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const y = el.getBoundingClientRect().top + window.scrollY - 72;
-    window.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' });
-  };
+  // The sliding bar follows the active entry.
+  useLayoutEffect(() => {
+    const el = listRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (el) setBar({ y: el.offsetTop, h: el.offsetHeight });
+  }, [active, toc]);
+
+  const seen = new Set<string>();
+  const more = [
+    ...(project ? [{ key: `project-${project.slug}`, href: `/projects/${project.slug}/`, hint: 'The project', title: project.title }] : []),
+    ...(prev ? [{ key: prev.slug, href: `/blog/${prev.slug}/`, hint: 'Older post', title: prev.title }] : []),
+    ...(next ? [{ key: next.slug, href: `/blog/${next.slug}/`, hint: 'Newer post', title: next.title }] : []),
+    ...related.map((r) => ({ key: r.slug, href: `/blog/${r.slug}/`, hint: 'Related post', title: r.title })),
+  ].filter((m) => !seen.has(m.key) && seen.add(m.key));
 
   return (
-    <main style={{ animation: 'grsfade .4s ease' }}>
-      <div
-        className="grs-reader-grid"
-        style={{ maxWidth: 1000, margin: '0 auto', padding: 'clamp(30px,5vw,60px) clamp(18px,4vw,32px) 110px' }}
-      >
-        <article style={{ minWidth: 0 }}>
-          <Link
-            href="/blog"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 7,
-              color: 'var(--ink-2)',
-              fontFamily: mono,
-              fontSize: 13,
-              marginBottom: 24,
-              textDecoration: 'none',
-            }}
-          >
-            <ArrowLeft size={14} /> Back to all blogs
-          </Link>
-          <div style={{ fontFamily: mono, fontSize: 12, color: 'var(--ink-3)', marginBottom: 14 }}>
-            {displayDate} · {readingTime} · {kind}
-          </div>
-          <h1
-            style={{
-              fontWeight: 700,
-              fontSize: 'clamp(28px,5vw,46px)',
-              letterSpacing: '-0.02em',
-              lineHeight: 1.05,
-              margin: '0 0 18px',
-            }}
-          >
-            {title}
-          </h1>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 26 }}>
+    <>
+      <div className={s.progress} aria-hidden />
+      <Page
+        back={{ href: '/blog/', label: 'All writing' }}
+        marker={kind}
+        title={title}
+        lead={tldr}
+        next={{ href: '/playground/', label: 'System design playground' }}
+        aside={
+          <div className={s.meta}>
+            <span>
+              {displayDate} · {readingTime}
+            </span>
             {tags.map((t) => (
-              <span
-                key={t}
-                style={{
-                  fontFamily: mono,
-                  fontSize: 11,
-                  color: 'var(--accent-text)',
-                  border: '1px solid var(--line)',
-                  borderRadius: 6,
-                  padding: '3px 9px',
-                }}
-              >
+              <Chip key={t} variant="tag">
                 #{t}
-              </span>
+              </Chip>
             ))}
           </div>
-          <div
-            style={{
-              background: 'var(--surface)',
-              borderLeft: '2px solid var(--accent)',
-              borderRadius: '0 12px 12px 0',
-              padding: '18px 22px',
-              marginBottom: 32,
-            }}
-          >
-            <div style={{ fontFamily: mono, fontSize: 11, letterSpacing: '0.14em', color: 'var(--ink-3)', marginBottom: 8 }}>
-              TL;DR
-            </div>
-            <p style={{ fontSize: 15.5, lineHeight: 1.6, color: 'var(--ink-2)', margin: 0 }}>{tldr}</p>
-          </div>
-
-          <div className="grs-prose">
+        }
+      >
+        <div className={s.layout}>
+          <article className={`${s.article} grs-prose`}>
             <MDXContent code={body} />
-          </div>
+          </article>
 
-          {(prev || next) && (
-            <div style={{ display: 'flex', gap: 12, marginTop: 48, flexWrap: 'wrap' }}>
-              {prev && (
-                <Link href={`/blog/${prev.slug}`} className="grs-card-btn" style={neighbourStyle('left')}>
-                  <div style={{ fontFamily: mono, fontSize: 11, color: 'var(--ink-3)', marginBottom: 6 }}>← previous</div>
-                  <div style={{ fontSize: 15, fontWeight: 600 }}>{prev.title}</div>
-                </Link>
-              )}
-              {next && (
-                <Link href={`/blog/${next.slug}`} className="grs-card-btn" style={neighbourStyle('right')}>
-                  <div style={{ fontFamily: mono, fontSize: 11, color: 'var(--ink-3)', marginBottom: 6 }}>next →</div>
-                  <div style={{ fontSize: 15, fontWeight: 600 }}>{next.title}</div>
-                </Link>
-              )}
-            </div>
-          )}
-
-          {related.length > 0 && (
-            <div style={{ marginTop: 40, paddingTop: 28, borderTop: '1px solid var(--line)' }}>
-              <div
-                style={{ fontFamily: mono, fontSize: 11, letterSpacing: '0.16em', color: 'var(--ink-3)', marginBottom: 16 }}
-              >
-                {'// RELATED POSTS'}
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12 }}>
-                {related.map((r) => (
-                  <Link
-                    key={r.slug}
-                    href={`/blog/${r.slug}`}
-                    className="grs-card-btn"
-                    style={{
-                      textAlign: 'left',
-                      background: 'var(--surface)',
-                      border: '1px solid var(--line)',
-                      borderRadius: 12,
-                      padding: 18,
-                      color: 'var(--ink)',
-                      textDecoration: 'none',
-                    }}
+          {toc.length > 0 && (
+            <nav className={s.toc} aria-label="On this page">
+              <div className={s.tocLabel}>{'// ON THIS PAGE'}</div>
+              <div className={s.tocList} ref={listRef}>
+                <span className={s.tocBar} style={{ transform: `translateY(${bar.y}px)`, height: bar.h }} aria-hidden />
+                {toc.map((t) => (
+                  <a
+                    key={t.url}
+                    href={t.url}
+                    className={s.tocLink}
+                    aria-current={active === t.url.replace('#', '') ? 'true' : undefined}
                   >
-                    <div style={{ fontFamily: mono, fontSize: 11, color: 'var(--ink-3)', marginBottom: 8 }}>
-                      {r.displayDate} · {r.readingTime}
-                    </div>
-                    <div style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{r.title}</div>
-                  </Link>
+                    {t.title}
+                  </a>
                 ))}
               </div>
-            </div>
+            </nav>
           )}
-        </article>
+        </div>
 
-        <nav className="grs-toc" style={{ position: 'sticky', top: 80 }}>
-          <div style={{ fontFamily: mono, fontSize: 10, letterSpacing: '0.18em', color: 'var(--ink-3)', marginBottom: 13 }}>
-            {'// ON THIS PAGE'}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {toc.map((t) => {
-              const isActive = active === t.url.replace('#', '');
-              return (
-                <button
-                  key={t.url}
-                  onClick={() => goHeading(t.url)}
-                  style={{
-                    textAlign: 'left',
-                    background: 'none',
-                    border: 'none',
-                    borderLeft: `2px solid ${isActive ? 'var(--accent)' : 'var(--line)'}`,
-                    cursor: 'pointer',
-                    padding: '6px 0 6px 12px',
-                    fontSize: 13,
-                    lineHeight: 1.4,
-                    color: isActive ? 'var(--accent)' : 'var(--ink-3)',
-                  }}
-                >
-                  {t.title}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      </div>
-    </main>
+        {more.length > 0 && (
+          <section className={s.more}>
+            <h2>Keep going</h2>
+            <ul className={s.moreGrid}>
+              {more.map((m) => (
+                <li key={m.key}>
+                  <Card as={Link} href={m.href} interactive data-vt className={s.moreCard}>
+                    <span className={s.moreHint}>{m.hint}</span>
+                    <span className={s.moreTitle}>{m.title}</span>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </Page>
+    </>
   );
 }
-
-const neighbourStyle = (align: 'left' | 'right'): React.CSSProperties => ({
-  flex: '1 1 200px',
-  textAlign: align,
-  background: 'var(--surface)',
-  border: '1px solid var(--line)',
-  borderRadius: 12,
-  padding: '16px 18px',
-  color: 'var(--ink)',
-  textDecoration: 'none',
-});

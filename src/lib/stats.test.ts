@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { readdirSync } from 'node:fs';
-import { computeStats, aboutStatCells } from './stats';
+import { computeStats } from './stats';
 
 // Count source files on disk so the test tracks content/ without manual edits.
 const onDisk = (dir: string) => readdirSync(`content/${dir}`).filter((f) => !f.startsWith('.')).length;
 
 describe('computeStats', () => {
-  const s = computeStats(new Date('2026-06-22T12:00:00+05:30'));
+  const s = computeStats(new Date('2027-03-10T12:00:00+05:30'));
 
   it('counts every project folder in content/', () => {
     expect(s.projectCount).toBe(onDisk('projects'));
@@ -24,14 +24,5 @@ describe('computeStats', () => {
   });
   it('exposes a 7+ experience label', () => {
     expect(s.experienceLabel).toBe('7+');
-  });
-});
-
-describe('aboutStatCells', () => {
-  it('yields five derived cells', () => {
-    const cells = aboutStatCells(computeStats(new Date('2026-06-22T12:00:00+05:30')));
-    expect(cells).toHaveLength(5);
-    expect(cells[0]!.label).toBe('EXPERIENCE');
-    expect(cells[1]!.num).toBe(String(onDisk('projects')));
   });
 });

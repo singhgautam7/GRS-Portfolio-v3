@@ -8,7 +8,7 @@ Accepted.
 
 The design prototype hardcodes "7.5+ yrs" in the hero/About and the assistant.
 The brief requires content-derived stats computed at build ("never hardcode"),
-from the start constant `2019-01-13T09:00:00+05:30`, and gives the default
+from the start constant `2019-10-01T09:00:00+05:30`, and gives the default
 phrasing as "7+ years". As of mid-2026 the computed value is ~7.44 years, which
 floors to "7+", not "7.5+".
 

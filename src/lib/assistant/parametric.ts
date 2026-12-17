@@ -90,7 +90,7 @@ function resolveSkill(query: string): AssistantResponse | null {
   if (hit.kind === 'not-core') {
     return r(
       {
-        text: `${hit.label} is not part of my core stack, so I won't pretend otherwise. My day to day is Go and Python on the backend, Kubernetes and Terraform for infrastructure, and TypeScript and Next.js when I build for the web. If your problem lives near any of those, I'm your person.`,
+        text: `${hit.label} is not part of my core stack, so I won't pretend otherwise. My day to day is Python and Go on the backend, Kubernetes and Terraform for infrastructure, and TypeScript and Next.js when I build for the web. If your problem lives near any of those, I'm your person.`,
         buttons: [
           { label: 'My tech stack', kind: 'ghost', action: 'ask', value: 'What is your tech stack?' },
           { label: 'See experience', kind: 'ghost', action: 'route', value: 'Experience' },
@@ -154,9 +154,11 @@ function resolveProject(query: string): AssistantResponse | null {
           desc: desc.length > 220 ? `${desc.slice(0, 217)}...` : desc,
           tags: project.tech.slice(0, 3),
           url: project.external ?? project.github,
+          href: `/projects/${project.slug}/`,
         },
       ],
       buttons: [
+        { label: `Open ${project.title}`, kind: 'primary', action: 'route', value: `/projects/${project.slug}/` },
         { label: 'Browse all projects', kind: 'ghost', action: 'route', value: 'Projects' },
       ],
     },

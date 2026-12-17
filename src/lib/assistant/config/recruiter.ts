@@ -18,20 +18,20 @@ export const RECRUITER = {
 
   /** One-line status used by the availability answer. */
   openHeadline:
-    "I'm open to the right senior role. I am selective rather than urgently job-hunting, so it has to be a genuinely interesting team and problem.",
+    "I'm open to the right senior role. I'm selective rather than urgently job hunting, so it has to be a genuinely interesting team and problem.",
   closedHeadline:
     "I'm happy where I am right now and not actively looking, but I always like meeting good people. If something is genuinely exciting, tell me about it.",
 
-  /** Roles Gautam is a fit for / interested in. */
+  /** Roles Gautam is a fit for or interested in. */
   roles: [
     'Senior Backend Engineer',
     'Platform / Infrastructure Engineer',
-    'Backend engineer working on AI systems',
+    'Backend engineer on AI systems',
   ],
 
   /** Location + remote posture. */
   location:
-    "I'm based in India and work remote-first comfortably. I am happy across time zones with sensible overlap.",
+    "I'm based in Bengaluru, India, and I'm comfortable working remote-first. I'm happy across time zones with sensible overlap.",
   relocation:
     "I'm open to relocation for the right opportunity, and equally happy with a strong remote-first team. Worth a conversation either way.",
 
@@ -41,7 +41,7 @@ export const RECRUITER = {
 
   /** Freelance / contract posture. */
   freelance:
-    "I take on the occasional freelance or consulting engagement when it's a good fit, usually backend, infrastructure or local-first AI work. Tell me the shape of it and we can see if it makes sense.",
+    "I take on the occasional freelance or consulting engagement when it's a good fit, usually backend, infrastructure or local-first AI work. Tell me what you have in mind and we can see if it makes sense.",
 
   /** Sensitive: deflect to a conversation. Never a number. */
   compensation:

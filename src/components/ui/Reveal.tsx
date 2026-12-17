@@ -1,55 +1,49 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { ElementType, ReactNode } from 'react';
+import type { CSSProperties, ElementType, ReactNode } from 'react';
 
 /**
- * Lifts a block into view once (opacity + 16px translateY) when it crosses the
- * viewport. A 1500ms safety timer force-reveals anything still hidden. Honors
- * reduced motion via the .grs-reveal CSS rules.
+ * Lifts a block into view once, when it reaches the viewport. `index` staggers siblings (capped, so
+ * long lists never lag). Without JS, or with reduced motion, the content is simply visible: the
+ * hidden state lives in globals.css behind html[data-theme], which only the inline script sets.
+ * `eager` content (the first screen) is never hidden, so it paints before any JS runs.
  */
 export function Reveal({
   children,
   as: Tag = 'div',
+  index = 0,
+  eager = false,
   className = '',
   style,
 }: {
   children: ReactNode;
   as?: ElementType;
+  index?: number;
+  eager?: boolean;
   className?: string;
-  style?: React.CSSProperties;
+  style?: CSSProperties;
 }) {
   const ref = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
-
+    if (!el || el.dataset.revealed) return;
     const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) {
-            (e.target as HTMLElement).dataset.revealed = '1';
-            io.unobserve(e.target);
-          }
-        }
+      ([e]) => {
+        // Already scrolled past (anchor jumps, restored scroll) counts as seen.
+        if (!e || !(e.isIntersecting || e.boundingClientRect.top < 0)) return;
+        el.dataset.revealed = '1';
+        io.disconnect();
       },
       { rootMargin: '0px 0px -8% 0px' },
     );
     io.observe(el);
-
-    const safety = window.setTimeout(() => {
-      if (el.dataset.revealed !== '1') el.dataset.revealed = '1';
-    }, 1500);
-
-    return () => {
-      io.disconnect();
-      window.clearTimeout(safety);
-    };
+    return () => io.disconnect();
   }, []);
 
   return (
-    <Tag ref={ref} className={`grs-reveal ${className}`} style={style}>
+    <Tag ref={ref} data-revealed={eager ? '1' : undefined} className={`grs-reveal ${className}`} style={{ '--reveal-i': Math.min(index, 5), ...style } as CSSProperties}>
       {children}
     </Tag>
   );

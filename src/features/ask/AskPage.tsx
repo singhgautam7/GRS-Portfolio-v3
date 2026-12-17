@@ -1,15 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ChevronLeft, MoreVertical, Trash2 } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, MoreVertical, Trash2 } from 'lucide-react';
 import { answer } from '@/lib/assistant/engine';
 import type { AssistantButton, AssistantCard } from '@/lib/assistant/types';
 import { useChrome } from '@/components/chrome/ChromeContext';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { Dialog } from '@/components/ui/Dialog';
+import { useNavigate } from '@/components/chrome/PageTransitions';
 import { Keycap2D } from '@/components/ui/Keycap2D';
 import { useSiteNav } from '@/lib/navigation';
 import { prefersReducedMotion } from '@/lib/reduced-motion';
+import { dur } from '@/lib/tokens';
 import { readStore, writeStore } from '@/lib/storage';
 import { SITE } from '@/lib/site';
 import s from './askpage.module.css';
@@ -29,12 +32,18 @@ interface Msg {
 const KEY = 'grs:ask';
 const SCHEMA = 1;
 const CHIPS = ['How much experience do you have?', 'What do you work on?', 'Show me something local-first', 'What are you learning?', 'How do I contact you?', 'How was this built?'];
+/** True when the entry before this page is on this site (so history.back() cannot leave it). */
+function cameFromSite() {
+  const nav = performance.getEntriesByType('navigation')[0];
+  const loadedHere = !!nav && new URL(nav.name).pathname.replace(/\/+$/, '') === location.pathname.replace(/\/+$/, '');
+  return !loadedHere || document.referrer.startsWith(location.origin);
+}
 const isMsgs = (d: unknown): d is Msg[] => Array.isArray(d) && d.every((m) => typeof m === 'object' && m !== null && typeof (m as Msg).text === 'string');
 const clock = (ts: number) => new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 /** /askme (design 8a): the full Ask page, answers from the existing intent + content engine. */
 export function AskPage() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { toast } = useChrome();
   const { goRouteValue } = useSiteNav();
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -96,15 +105,15 @@ export function AskPage() {
 
   const run = (b: AssistantButton) => {
     if (b.action === 'mailto') window.location.href = `mailto:${SITE.email}`;
-    else if (b.action === 'resume') window.location.href = SITE.resumeUrl;
+    else if (b.action === 'resume') navigate('/resume/');
     else if (b.action === 'link' && b.value) window.open(b.value, '_blank', 'noopener,noreferrer');
     else if (b.action === 'ask' && b.value) void ask(b.value);
     else if (b.action === 'route' && b.value) goRouteValue(b.value);
   };
   const last = [...msgs].reverse().find((m) => !m.user);
   const lastDone = !!last && !last.pending && last.shown === last.text;
-  const showChips = !last || !lastDone || !(last.buttons?.length) || last.fallback;
-  const close = () => (history.length > 1 ? router.back() : router.push('/'));
+  const showChips = !!msgs.length && (!lastDone || !(last?.buttons?.length) || last?.fallback);
+  const close = () => (cameFromSite() ? history.back() : navigate('/'));
 
   const onChipClick = (q: string) => {
     if (busy.current || sendingChip) return;
@@ -115,8 +124,8 @@ export function AskPage() {
     setSendingChip(q);
     setTimeout(() => {
       void ask(q);
-      setTimeout(() => setSendingChip(null), 140);
-    }, 140);
+      setTimeout(() => setSendingChip(null), dur.fast);
+    }, dur.fast);
   };
 
   return (
@@ -137,23 +146,21 @@ export function AskPage() {
             <button type="button" className={s.iconBtn} aria-label="More options" aria-haspopup="menu" aria-expanded={menu} data-open={menu} onClick={() => setMenu((m) => !m)}>
               <MoreVertical size={16} />
             </button>
-            {menu && (
-              <div role="menu" className={s.menu}>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={s.menuItem}
-                  disabled={!msgs.length}
-                  onClick={() => {
-                    setMenu(false);
-                    setConfirm(true);
-                  }}
-                >
-                  <Trash2 size={15} className={s.accentIcon} />
-                  Clear all
-                </button>
-              </div>
-            )}
+            <div role="menu" className={s.menu} data-open={menu} inert={!menu}>
+              <button
+                type="button"
+                role="menuitem"
+                className={s.menuItem}
+                disabled={!msgs.length}
+                onClick={() => {
+                  setMenu(false);
+                  setConfirm(true);
+                }}
+              >
+                <Trash2 size={15} className={s.accentIcon} />
+                Clear all
+              </button>
+            </div>
           </div>
           <button type="button" className={s.closeBtn} onClick={close} aria-label="Close">
             <ChevronLeft size={14} className={s.hideDesktop} />
@@ -168,7 +175,15 @@ export function AskPage() {
                 G
               </span>
               <span className={s.emptyTitle}>Ask me anything about Gautam.</span>
-              <span className={s.emptySub}>Experience, what I work on, my projects, what I’m up to now, or something off the wall. Answers run right here in your browser.</span>
+              <span className={s.emptySub}>Pick a question to start, or type your own below. Answers run right here in your browser.</span>
+              <div className={s.starters}>
+                {CHIPS.map((q, idx) => (
+                  <Card key={q} as="button" type="button" interactive className={s.starter} style={{ '--i': idx } as React.CSSProperties} onClick={() => void ask(q)}>
+                    <span>{q}</span>
+                    <ArrowUpRight size={16} aria-hidden className={s.starterIcon} />
+                  </Card>
+                ))}
+              </div>
             </div>
           ) : (
             <div className={s.today}>
@@ -199,26 +214,37 @@ export function AskPage() {
                     )}
                     {!m.pending && m.shown === m.text && (
                       <>
-                        {m.cards?.map((c) => (
-                          <div key={c.title} className={s.card}>
-                            <div className={s.cardHead}>
-                              <span className={s.cardTitle}>{c.title}</span>
-                              <span className={s.cardKind}>{c.kind.toUpperCase()}</span>
-                            </div>
-                            <span className={s.cardDesc}>{c.desc}</span>
-                            <div className={s.cardTags}>
-                              {c.tags.map((t) => (
-                                <span key={t}>{t}</span>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
+                        {m.cards?.map((c) => {
+                          const body = (
+                            <>
+                              <div className={s.cardHead}>
+                                <span className={s.cardTitle}>{c.title}</span>
+                                <span className={s.cardKind}>{c.kind.toUpperCase()}</span>
+                              </div>
+                              <span className={s.cardDesc}>{c.desc}</span>
+                              <div className={s.cardTags}>
+                                {c.tags.map((t) => (
+                                  <span key={t}>{t}</span>
+                                ))}
+                              </div>
+                            </>
+                          );
+                          return c.href ? (
+                            <Card key={c.title} as="a" href={c.href} interactive className={s.card}>
+                              {body}
+                            </Card>
+                          ) : (
+                            <Card key={c.title} className={s.card}>
+                              {body}
+                            </Card>
+                          );
+                        })}
                         {!!m.buttons?.length && (
                           <div className={s.buttons}>
                             {m.buttons.map((b) => (
-                              <button key={b.label} type="button" className={s.btn} data-primary={b.kind === 'primary'} onClick={() => run(b)}>
-                                {b.label} <span className={s.mono}>{b.action === 'mailto' ? '@' : b.action === 'resume' ? '↓' : b.action === 'ask' ? '' : '→'}</span>
-                              </button>
+                              <Button key={b.label} variant={b.kind === 'primary' ? 'primary' : 'secondary'} className={s.btn} onClick={() => run(b)}>
+                                {b.label} <span className={s.mono}>{b.action === 'mailto' ? '@' : b.action === 'ask' ? '' : '→'}</span>
+                              </Button>
                             ))}
                           </div>
                         )}

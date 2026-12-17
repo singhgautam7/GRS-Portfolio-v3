@@ -5,18 +5,20 @@ import type { SceneNode } from '../scene/iso';
 /**
  * Component rail (design 3b–3i left rail): what each key means for the current system. Pure, so
  * the copy and actions are unit-tested. Every key does something: adds a component, adds one more
- * of a scalable one, or selects one that is already there (singletons). Components the engine does
- * not model yet say so.
+ * of a scalable one, or selects one that is already there (singletons). Components the
+ * engine does not model are left out.
  */
 
-export const RAIL_GROUPS: { t: string; items: { k: string; name: string }[] }[] = [
-  { t: 'EDGE', items: [{ k: 'DNS', name: 'DNS' }, { k: 'CDN', name: 'CDN' }, { k: 'GW', name: 'API gateway' }, { k: 'LB', name: 'Load balancer' }] },
-  { t: 'COMPUTE', items: [{ k: 'APP', name: 'App servers' }, { k: 'λ', name: 'Functions' }, { k: 'WRK', name: 'Workers' }] },
-  { t: 'DATA', items: [{ k: '$', name: 'Cache' }, { k: 'DB', name: 'Database' }, { k: 'REP', name: 'Read replicas' }, { k: 'OBJ', name: 'Object storage' }] },
-  { t: 'ASYNC', items: [{ k: 'Q', name: 'Queue' }, { k: 'PUB', name: 'Pub/sub' }] },
+export type RailKey = 'CDN' | 'LB' | 'APP' | 'WRK' | '$' | 'DB' | 'REP' | 'Q';
+
+export const RAIL_GROUPS: { t: string; items: { k: RailKey; name: string }[] }[] = [
+  { t: 'EDGE', items: [{ k: 'CDN', name: 'CDN' }, { k: 'LB', name: 'Load balancer' }] },
+  { t: 'COMPUTE', items: [{ k: 'APP', name: 'App servers' }, { k: 'WRK', name: 'Workers' }] },
+  { t: 'DATA', items: [{ k: '$', name: 'Cache' }, { k: 'DB', name: 'Database' }, { k: 'REP', name: 'Read replicas' }] },
+  { t: 'ASYNC', items: [{ k: 'Q', name: 'Queue' }] },
 ];
 
-export type RailState = 'added' | 'available' | 'soon';
+export type RailState = 'added' | 'available';
 
 export interface RailInfo {
   state: RailState;
@@ -31,7 +33,7 @@ export interface RailInfo {
 const money = (n: number) => `$${n.toLocaleString('en-US')}/mo`;
 const num = (n: number) => n.toLocaleString('en-US');
 
-export function railInfo(k: string, g: Graph): RailInfo {
+export function railInfo(k: RailKey, g: Graph): RailInfo {
   const tier = TIERS[g.app.tier];
   switch (k) {
     case 'CDN':
@@ -64,9 +66,5 @@ export function railInfo(k: string, g: Graph): RailInfo {
       return g.queue
         ? { state: 'added', tip: 'Queue · already added. Click to tune its workers or remove it.', actions: [], select: 'queue' }
         : { state: 'available', tip: `Add a queue: writes wait their turn during a burst instead of failing (+${money(CAL.queue.price + 2 * CAL.worker.price)} with 2 workers).`, actions: [{ type: 'toggle', node: 'queue' }], select: 'queue' };
-    default: {
-      const name = RAIL_GROUPS.flatMap((x) => x.items).find((i) => i.k === k)?.name ?? k;
-      return { state: 'soon', tip: `${name} isn’t in the simulation yet.`, actions: [] };
-    }
   }
 }

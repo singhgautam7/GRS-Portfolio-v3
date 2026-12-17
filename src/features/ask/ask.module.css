@@ -1,4 +1,4 @@
-/* Ask about me: floating button + panel (2a), bottom sheet on mobile (4c), and the /askme page (8a). */
+/* Ask about me: floating button + panel (desktop). The /askme page has its own sheet. */
 
 .fab {
   position: fixed;
@@ -67,8 +67,8 @@
   visibility: hidden;
   pointer-events: none;
   transition:
-    opacity var(--dur-base) cubic-bezier(0.4, 0, 0.2, 1),
-    transform var(--dur-base) cubic-bezier(0.4, 0, 0.2, 1),
+    opacity var(--dur-base) var(--ease-in-out),
+    transform var(--dur-base) var(--ease-in-out),
     visibility var(--dur-base);
 }
 @starting-style {
@@ -140,6 +140,9 @@
   gap: 10px;
   overflow: auto;
 }
+.turn {
+  display: contents;
+}
 .q {
   align-self: flex-end;
   max-width: 85%;
@@ -147,7 +150,7 @@
   border-radius: 12px 12px 4px 12px;
   background: var(--surface-2);
   font-size: 13.5px;
-  animation: msgSlideUp var(--dur-quick) var(--ease-out);
+  animation: msgSlideUp var(--dur-base) var(--ease-out);
 }
 .a {
   display: flex;
@@ -182,7 +185,7 @@
   margin-left: 2px;
   vertical-align: -2px;
   background: var(--accent);
-  animation: blink 1s steps(1) infinite;
+  animation: blink var(--dur-xslow) steps(1) infinite;
 }
 @keyframes blink {
   50% {
@@ -192,20 +195,21 @@
 .dots {
   display: flex;
   gap: 5px;
-  padding: 4px 0;
+  align-items: center;
+  height: calc(var(--fs-small) * 1.5);
 }
 .dots span {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--ink-3);
-  animation: dot 1s ease-in-out infinite;
+  animation: dot var(--dur-xslow) var(--ease-in-out) infinite;
 }
 .dots span:nth-child(2) {
-  animation-delay: 0.15s;
+  animation-delay: var(--dur-instant);
 }
 .dots span:nth-child(3) {
-  animation-delay: 0.3s;
+  animation-delay: var(--dur-fast);
 }
 @keyframes dot {
   0%,
@@ -221,32 +225,12 @@
 }
 .cta {
   align-self: flex-start;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid var(--line-2);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: var(--fw-medium);
-  cursor: pointer;
-  white-space: nowrap;
-  animation: msgSlideUp var(--dur-quick) var(--ease-out);
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
-}
-.cta:hover {
-  background: var(--surface-2);
-  border-color: var(--line);
+  animation: msgSlideUp var(--dur-base) var(--ease-out);
 }
 .tryThese {
   font-size: 12.5px;
   color: var(--ink-3);
-  animation: msgSlideUp var(--dur-quick) var(--ease-out);
+  animation: msgSlideUp var(--dur-base) var(--ease-out);
 }
 .chips {
   display: flex;
@@ -270,24 +254,27 @@
   overflow: hidden;
   text-overflow: ellipsis;
   box-sizing: border-box;
-  animation: chipEnter var(--dur-fast) var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 35ms);
+  animation: chipEnter var(--dur-base) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger-item));
   transition:
     background var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out),
-    transform var(--dur-quick) var(--ease-out);
+    transform var(--dur-fast) var(--ease-press),
+    box-shadow var(--dur-fast) var(--ease-press);
 }
 .chip:hover {
   background: var(--surface-2);
-  border-color: var(--line);
-  color: var(--ink);
+  border-color: var(--line-2);
+  transform: translateY(var(--key-rise));
+  box-shadow: var(--key-edge);
 }
 .chip:active {
-  transform: scale(0.97);
+  transform: translateY(var(--key-travel));
+  box-shadow: none;
 }
 .chip[data-sending='true'] {
-  animation: chipSendAndCollapse 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  animation: chipSendAndCollapse calc(var(--dur-base) + var(--dur-instant)) var(--ease-out) forwards !important;
   pointer-events: none;
 }
 @keyframes chipEnter {
@@ -393,59 +380,4 @@
   background: var(--surface-2);
   color: var(--ink);
   border-color: var(--ink-3);
-}
-
-/* Mobile sheet (4c): larger touch targets. */
-.sheet {
-  height: 610px;
-  display: flex;
-  flex-direction: column;
-}
-.sheet .close {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: none;
-  background: var(--surface-2);
-}
-.sheet .head {
-  padding: 16px 22px 12px;
-}
-.sheet .title {
-  font-size: 20px;
-  letter-spacing: -0.02em;
-}
-.sheet .body {
-  flex: 1;
-  padding: 16px 18px;
-}
-.sheet .chip {
-  height: 44px;
-  padding: 0 16px;
-  font-size: var(--fs-small);
-}
-.sheet .cta,
-.sheet .askBtn {
-  height: 44px;
-  padding: 0 16px;
-  font-size: 14.5px;
-}
-.sheet .cta {
-  background: var(--ink);
-  color: var(--bg);
-  border: none;
-}
-.sheet .form {
-  padding: 10px 12px 30px 20px;
-}
-.sheet .input {
-  font-size: 15px;
-}
-
-@media (max-width: 1023px) {
-  .fab {
-    right: 18px;
-    bottom: 30px;
-    height: 48px;
-  }
 }

@@ -7,13 +7,14 @@ import type { VariantFactory } from '../core/types';
 const pop: VariantFactory = (rig) => {
   type Ring = { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; on: boolean; t0: number; base: number; peak: number; w: number };
   let rings: Ring[] = [];
+  const W = rig.ext.w + 0.3, D = rig.ext.d + 0.45;
   return {
-    cfg: { travel: 0.12, glow: 0.8, press: spring.press, release: { k: 700, c: 13 }, trail: 'dom', fit: 0.94, kx: 0, kz: 0, pos: [0, 0, 0], foot: [17.2, 7.6], lift: 0.17, squash: true },
+    cfg: { travel: 0.12, glow: 0.8, press: spring.press, release: { k: 700, c: 13 }, trail: 'dom', fit: 0.94, kx: 0, kz: 0, pos: [0, 0, 0], foot: [W + 0.9, D + 0.9], lift: 0.17, squash: true },
     legend: { round: true, pixel: false, primer: false, font: 'mono' },
     body(g) {
       const m = rig.mk('phys', '--kb-case', { roughness: 0.5, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.4 });
-      rig.add(g, rig.extrude(rrShape(16.3, 6.7, 0.9), 0.62, 0.3, 6), m);
-      return { front: { w: 15.6, h: 0.5, y: 0.31, z: 3.66 } };
+      rig.add(g, rig.extrude(rrShape(W, D, 0.9), 0.62, 0.3, 6), m);
+      return { front: { w: W - 0.7, h: 0.5, y: 0.31, z: D / 2 + 0.31 } };
     },
     profile: (k) => ({ h: 0.42, pitch: [0.07, 0.05, 0.025, 0, -0.03, -0.05][k.row] ?? 0, by: 0.6 }),
     makeCap(k) {

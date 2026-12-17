@@ -1,10 +1,11 @@
-import type { Metadata } from 'next';
 import { AskPage } from '@/features/ask/AskPage';
+import { pageMetadata } from '@/lib/metadata';
 
-export const metadata: Metadata = {
-  title: 'Ask Me Anything',
-  description: 'Questions about Gautam’s experience, work and projects, answered right in your browser.',
-};
+export const metadata = pageMetadata({
+  title: 'Ask me anything',
+  description: 'Quick answers about Gautam’s experience, work and projects, matched right in your browser.',
+  path: '/askme/',
+});
 
 export default function Page() {
   return <AskPage />;

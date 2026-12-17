@@ -1,6 +1,6 @@
 import { timing } from '@/lib/tokens';
 import type { OS } from '@/lib/platform';
-import { armsChord, createSequences, isControlTarget, isModifierCode, isTypingTarget, matchShortcut, modCodes, modDown } from './match';
+import { armsChord, createSequences, isControlTarget, isModifierCode, isSlider, isTypingTarget, matchShortcut, modCodes, modDown } from './match';
 import type { KeyLike } from './match';
 import { SHORTCUTS } from './registry';
 import type { ShortcutId } from './registry';
@@ -29,6 +29,8 @@ export interface InputState {
   /** Most of the hero keyboard is on screen: Space/arrows press keys instead of scrolling, and
    * Firefox quick-find keys are claimed. */
   keyboardVisible: boolean;
+  /** The landing hero fills the middle of the screen: the only place keys make sound. */
+  heroInView: boolean;
   /** Easter-egg sequences (Arcade only). */
   sequences: boolean;
 }
@@ -73,6 +75,7 @@ export function createInputLayer(opts: { os: OS; now?: () => number }): InputLay
     blocked: false,
     pointerOverKeyboard: false,
     keyboardVisible: false,
+    heroInView: false,
     sequences: false,
   };
   const subs = new Set<(s: InputState) => void>();
@@ -176,8 +179,11 @@ export function createInputLayer(opts: { os: OS; now?: () => number }): InputLay
       const egg = sequences(e.code, e.key);
       if (egg) emit({ type: 'egg', egg });
     }
-    const bound = logic(e, 'real');
     const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+    // Space is a shortcut only where something handles it (a playground scenario).
+    const play = e.code === 'Space' && plain && !!handlers.get('play')?.size && (isSlider(e.target) || !isControlTarget(e.target));
+    if (play) fire('play');
+    const bound = play || logic(e, 'real');
     const scrollKey = e.code === 'Space' || e.key.startsWith('Arrow');
     const quickFind = plain && (e.key === '/' || e.key === "'");
     // Space/arrows on a focused control keep their native job (activate a button, move in a list).

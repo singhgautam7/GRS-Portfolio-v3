@@ -14,7 +14,7 @@ export type ButtonKind = 'primary' | 'ghost';
 
 /**
  * Button actions handled by the chat UI:
- *  - resume : open the resume document
+ *  - resume : open the resume page
  *  - mailto : open the user's mail client
  *  - link   : open an external URL
  *  - ask    : re-query the assistant with `value`
@@ -37,6 +37,8 @@ export interface AssistantCard {
   tags: string[];
   /** External "open ↗" link, when present. */
   url?: string;
+  /** Internal project page, e.g. /projects/kuber/. */
+  href?: string;
 }
 
 export type ResponseSource = 'intent' | 'content' | 'fallback';

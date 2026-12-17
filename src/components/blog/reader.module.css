@@ -1,0 +1,148 @@
+/* Reading progress: fills as the page scrolls, only where CSS scroll-driven animation exists. */
+.progress {
+  display: none;
+}
+@supports (animation-timeline: scroll()) {
+  .progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: calc(var(--z-chrome) + 1);
+    display: block;
+    height: 3px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    animation: fill linear both;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  margin-top: var(--s-5);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: var(--s-12);
+  align-items: start;
+}
+.article {
+  min-width: 0;
+  max-width: 74ch;
+}
+
+/* ---------- table of contents ---------- */
+.toc {
+  position: sticky;
+  top: calc(var(--bar-height) + var(--s-6));
+}
+.tocLabel {
+  margin-bottom: var(--s-3);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  letter-spacing: var(--tr-marker);
+}
+.tocList {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-left: 2px solid var(--line);
+}
+/* One bar that slides to the active entry. */
+.tocBar {
+  position: absolute;
+  left: -2px;
+  top: 0;
+  width: 2px;
+  background: var(--accent);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    height var(--dur-base) var(--ease-out);
+}
+.tocLink {
+  display: block;
+  padding: var(--s-2) 0 var(--s-2) var(--s-3);
+  color: var(--ink-3);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.tocLink:hover,
+.tocLink[aria-current='true'] {
+  color: var(--accent-text);
+}
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toc {
+    display: none;
+  }
+}
+
+/* ---------- keep going ---------- */
+.more {
+  margin-top: var(--s-16);
+  padding-top: var(--s-8);
+  border-top: 1px solid var(--line);
+}
+.more h2 {
+  margin: 0 0 var(--s-5);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tr-heading);
+}
+.moreGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.moreCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  height: 100%;
+  padding: var(--s-5);
+}
+.moreHint {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+}
+.moreTitle {
+  font-size: var(--fs-lead);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tr-heading);
+  line-height: var(--lh-snug);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress {
+    animation: none;
+    transform: none;
+  }
+  .tocBar,
+  .tocLink {
+    transition: none;
+  }
+}

@@ -65,6 +65,8 @@ const projects = defineCollection({
       tech: s.array(s.string()).default([]),
       external: s.string().url().optional(),
       github: s.string().url().optional(),
+      featured: s.boolean().default(false), // shown on the landing page
+      cover: s.string().optional(), // screenshot under /public, e.g. /projects/kuber.webp
       excerpt: s.string(), // short card description
       points: s.array(s.string()).default([]), // detailed bullets (timeline + assistant)
       timeline: s.boolean().default(false),
@@ -139,6 +141,7 @@ const now = defineCollection({
           title: s.string(),
           description: s.string(),
           tags: s.array(s.string()).default([]),
+          href: s.string().optional(), // makes the card a link
         }),
       )
       .default([]),

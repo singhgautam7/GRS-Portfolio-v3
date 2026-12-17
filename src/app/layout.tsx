@@ -3,50 +3,25 @@ import './globals.css';
 import { fontVariables } from '@/styles/fonts';
 import { ThemeProvider, themeNoFlashScript } from '@/components/providers/ThemeProvider';
 import { SiteChrome } from '@/components/chrome/SiteChrome';
-import { SITE } from '@/lib/site';
+import { SITE, SKILL_GROUPS, SOCIALS } from '@/lib/site';
+import { pageMetadata } from '@/lib/metadata';
+
+const TITLE = `${SITE.name}, software engineer (backend and cloud)`;
 
 export const metadata: Metadata = {
+  ...pageMetadata({ title: TITLE, description: SITE.description, path: '/' }),
   metadataBase: new URL(SITE.url),
-  title: {
-    default: `${SITE.name}, Software Engineer`,
-    template: `%s · ${SITE.name}`,
-  },
-  description: SITE.description,
+  title: { default: TITLE, template: `%s · ${SITE.name}` },
   applicationName: `${SITE.shortName} Portfolio`,
   authors: [{ name: SITE.name, url: SITE.url }],
   creator: SITE.name,
-  keywords: [
-    'Gautam Singh',
-    'software engineer',
-    'backend',
-    'cloud infrastructure',
-    'Go',
-    'Kubernetes',
-    'Terraform',
-    'AI systems',
-  ],
-  openGraph: {
-    type: 'website',
-    siteName: `${SITE.name} Portfolio`,
-    title: `${SITE.name}, Software Engineer`,
-    description: SITE.description,
-    url: SITE.url,
-    images: [{ url: '/og/og-default.png', width: 1200, height: 630, alt: SITE.name }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: `${SITE.name}, Software Engineer`,
-    description: SITE.description,
-    images: ['/og/og-default.png'],
-  },
   robots: { index: true, follow: true },
-  alternates: { canonical: '/' },
 };
 
 export const viewport: Viewport = {
   themeColor: [
     // --bg per mode (src/styles/tokens.css); metadata cannot read CSS variables.
-    { media: '(prefers-color-scheme: dark)', color: '#0A0C0D' },
+    { media: '(prefers-color-scheme: dark)', color: '#0B0912' },
     { media: '(prefers-color-scheme: light)', color: '#EFEBE4' },
   ],
   width: 'device-width',
@@ -54,11 +29,29 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Person',
+      '@id': `${SITE.url}/#person`,
+      name: SITE.name,
+      url: SITE.url,
+      jobTitle: SITE.headline.split(' · ')[0],
+      worksFor: { '@type': 'Organization', name: 'HashiCorp' },
+      sameAs: SOCIALS.map((s) => s.url),
+      knowsAbout: SKILL_GROUPS.flatMap((g) => g.items),
+    },
+    { '@type': 'WebSite', '@id': `${SITE.url}/#website`, url: SITE.url, name: SITE.name, publisher: { '@id': `${SITE.url}/#person` } },
+  ],
+}).replace(/</g, '\\u003c');
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeNoFlashScript }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       </head>
       <body>
         <ThemeProvider>

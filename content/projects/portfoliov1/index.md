@@ -6,6 +6,7 @@ featured: false
 tech: ['React']
 external: 'https://singhgautam7.github.io/GRS-portfolio-v1/'
 github: 'https://github.com/singhgautam7/GRS-portfolio-v1'
+cover: '/projects/portfoliov1.webp'
 excerpt: 'First iteration of the personal portfolio.'
 timeline: false
 major: false

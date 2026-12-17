@@ -6,6 +6,7 @@ featured: true
 tech: ['Flutter', 'Dart', 'Riverpod', 'Drift', 'RSS', 'Android']
 external: 'https://headshorts.pages.dev/'
 github: 'https://github.com/singhgautam7/Headshorts'
+cover: '/projects/headshorts.webp'
 excerpt: 'A calm, finite RSS reader for Android: chronological briefings that end in "You are caught up", no algorithm, no infinite scroll, no analytics.'
 points:
   - 'Built a local-first RSS reader with Flutter, Riverpod and Drift that reads feeds in published order and ends with a hard stop.'

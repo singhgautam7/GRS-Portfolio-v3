@@ -21,8 +21,10 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
  * - data-theme: the stored choice if any, else the OS colour scheme (two modes only).
  * - data-os: mac | windows | linux, so OS-specific legends render correctly on first paint
  *   (CSS picks the variant, see globals.css [data-os-only]). Same detection as lib/platform.ts.
+ * - data-scene: a deep link into a playground scenario, so the site bars never flash before its own
+ *   header (Playground.tsx owns the attribute from then on).
  */
-export const themeNoFlashScript = `(function(){var d=document.documentElement,t;try{t=localStorage.getItem('${THEME_STORAGE_KEY}')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('${DARK_QUERY}').matches?'dark':'light';d.setAttribute('data-theme',t);var n=navigator,p=(n.userAgentData&&n.userAgentData.platform)||n.platform||n.userAgent||'';d.setAttribute('data-os',/mac|iphone|ipad|ipod/i.test(p)?'mac':/win/i.test(p)?'windows':'linux');})();`;
+export const themeNoFlashScript = `(function(){var d=document.documentElement,t;try{t=localStorage.getItem('${THEME_STORAGE_KEY}')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('${DARK_QUERY}').matches?'dark':'light';d.setAttribute('data-theme',t);var n=navigator,p=(n.userAgentData&&n.userAgentData.platform)||n.platform||n.userAgent||'';d.setAttribute('data-os',/mac|iphone|ipad|ipod/i.test(p)?'mac':/win/i.test(p)?'windows':'linux');if(/^\\/playground\\/?$/.test(location.pathname)&&location.hash)d.setAttribute('data-scene','');})();`;
 
 function domTheme(): Theme {
   return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';

@@ -1,13 +1,13 @@
 ---
-title: 'ComCen'
+title: 'Comcen'
 date: '2023-02-01'
 type: 'Client'
 featured: false
 tech: ['Python', 'Flask', 'React']
-excerpt: 'Shipment-logistics platform for Procter & Gamble, scalable across multiple cities and languages with a per-city admin panel.'
+excerpt: 'Shipment management platform for Procter & Gamble, scalable across multiple cities and languages, with a per-city admin panel.'
 timeline: true
 major: false
 ---
 
-A shipment-logistics platform built for Procter & Gamble, scalable across
+A shipment management platform built for Procter & Gamble, scalable across
 multiple cities and languages, with a per-city admin panel.

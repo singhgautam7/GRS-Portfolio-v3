@@ -13,6 +13,8 @@ export interface TimelineItem {
   desc: string;
   /** Detailed bullets (shown on major cards), from the source collection. */
   points: string[];
+  /** Internal page for the entry (projects only). */
+  href?: string;
 }
 
 const fmt = (iso: string): string =>
@@ -23,7 +25,7 @@ const fmt = (iso: string): string =>
 /**
  * The unified timeline: career, project and certification entries are *derived*
  * from their collections (whenever `timeline: true`), then merged with the
- * hand-authored life/milestone events and sorted ascending. Adding a project
+ * hand-authored life/milestone events and sorted newest first. Adding a project
  * with `timeline: true` makes it appear here on the next build, no code change.
  */
 export function buildTimeline(): TimelineItem[] {
@@ -56,6 +58,7 @@ export function buildTimeline(): TimelineItem[] {
       org: project.tech.slice(0, 2).join(' · ') || project.type,
       desc: project.excerpt,
       points: project.points,
+      href: `/projects/${project.slug}/`,
     });
   }
 
@@ -96,7 +99,7 @@ export function buildTimeline(): TimelineItem[] {
     });
   }
 
-  return items.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 }
 
 export const timeline: TimelineItem[] = buildTimeline();

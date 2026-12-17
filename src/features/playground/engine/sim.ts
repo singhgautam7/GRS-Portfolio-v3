@@ -1,4 +1,4 @@
-import { CAL, TIERS, nodeP95 } from './calibration';
+import { CAL, TIERS, cachePrice, nodeP95 } from './calibration';
 import { SCHEMA_VERSION } from './model';
 import type { Action, EdgeOut, Goal, GoalState, Graph, Health, NodeOut, SimState, TickOut } from './model';
 import type { Scenario } from '../scenarios';
@@ -37,7 +37,7 @@ function rng(seed: number) {
 export function monthlyCost(g: Graph): number {
   let c = CAL.lb.price + g.app.instances * TIERS[g.app.tier].price + CAL.db.primaryPrice + g.db.replicas * CAL.db.replicaPrice;
   if (g.cdn) c += CAL.cdn.price;
-  if (g.cache) c += CAL.cache.price;
+  if (g.cache) c += cachePrice(g.cache.hitRatio);
   if (g.queue) c += CAL.queue.price + g.queue.workers * CAL.worker.price;
   return c;
 }
@@ -162,12 +162,29 @@ const metric = (o: TickOut, m: Goal['metric']) => (m === 'throughput' ? o.throug
 export const goalChecks = (goals: Goal[], o: TickOut) =>
   goals.map((g) => (g.op === '>=' ? metric(o, g.metric) >= g.value * (g.metric === 'throughput' ? CAL.throughputTolerance : 1) : metric(o, g.metric) <= g.value));
 
+/** Least traffic the player can set: a scripted burst or failure has to be faced, not dodged by
+ * turning the traffic down. Free again once the scenario is over. */
+export function trafficFloor(sc: Scenario, s: Pick<SimState, 't' | 'goal'>): number {
+  const w = sc.window;
+  if (s.goal.status === 'met' || s.goal.status === 'failed') return 0;
+  if (w?.kind === 'recover') return sc.rps;
+  if (w?.kind === 'during' && s.t >= w.from) return sc.profile?.filter((p) => s.t >= p.at).at(-1)?.rps ?? 0;
+  return 0;
+}
+
 function evalGoal(sc: Scenario, s: SimState): GoalState {
+  const prev = s.goal;
+  if (prev.status === 'met' || prev.status === 'failed') return { ...prev, checks: goalChecks(sc.goals, s.out) };
+  const next = evalWindow(sc, s);
+  if (next.status !== 'running' && next.status !== 'met') return { ...next, setup: null };
+  return { ...next, setup: prev.setup && monthlyCost(prev.setup) >= monthlyCost(s.graph) ? prev.setup : s.graph };
+}
+
+function evalWindow(sc: Scenario, s: SimState): Omit<GoalState, 'setup'> {
   const prev = s.goal;
   const checks = goalChecks(sc.goals, s.out);
   const w = sc.window;
   if (!w || !sc.goals.length) return { ...prev, status: 'none', checks };
-  if (prev.status === 'met' || prev.status === 'failed') return { ...prev, checks };
   const allOk = checks.every(Boolean);
   const t = s.t;
   if (w.kind === 'sustain') {
@@ -183,7 +200,8 @@ function evalGoal(sc: Scenario, s: SimState): GoalState {
     return { status: met ? 'met' : 'running', held, progress: held / (w.to - w.from), checks, endedAt: met ? t : null };
   }
   // recover: after the failure, errors must hold under the goal for `hold` seconds, within `within`.
-  const failT = s.health.primaryDownAt ?? (sc.failAt && t >= sc.failAt.t ? sc.failAt.t : null);
+  const scripted = sc.failAt && t >= sc.failAt.t ? sc.failAt.t : null;
+  const failT = sc.failAt?.what === 'primary' ? (s.health.primaryDownAt ?? scripted) : scripted;
   if (failT === null) return { status: 'waiting', held: 0, progress: 0, checks, endedAt: null };
   const since = t - failT;
   const held = allOk ? prev.held + DT : 0;
@@ -200,7 +218,7 @@ export interface Sim {
   subscribe(fn: (s: SimState) => void): () => void;
 }
 
-const clampInt = (n: number, a: number, b: number) => Math.round(Math.min(b, Math.max(a, n)));
+export const clampInt = (n: number, a: number, b: number) => Math.round(Math.min(b, Math.max(a, n)));
 
 export function createSim(sc: Scenario, seed = 1): Sim {
   let rand = rng(seed);
@@ -221,7 +239,7 @@ export function createSim(sc: Scenario, seed = 1): Sim {
       backlog: 0,
       out,
       history: [out],
-      goal: { status: sc.goals.length ? 'waiting' : 'none', held: 0, progress: 0, checks: goalChecks(sc.goals, out), endedAt: null },
+      goal: { status: sc.goals.length ? 'waiting' : 'none', held: 0, progress: 0, checks: goalChecks(sc.goals, out), endedAt: null, setup: null },
       incidents: [],
       startCost: out.cost,
       seed,
@@ -231,12 +249,13 @@ export function createSim(sc: Scenario, seed = 1): Sim {
   const emit = () => subs.forEach((f) => f(s));
   const incident = (label: string, level: 'danger' | 'warn' | 'ok') => (s.incidents = [...s.incidents, { t: s.t, label, level }].slice(-6));
 
-  const fail = (what: 'server' | 'cache' | 'primary') => {
+  /** `scripted`: the scenario's own failure, which an earlier or missing cache never softens. */
+  const fail = (what: 'server' | 'cache' | 'primary', scripted = false) => {
     const h = s.health;
     if (what === 'server' && s.graph.app.instances > h.deadServers.filter((d) => s.t - d < CAL.serverRestartS).length) {
       s.health = { ...h, deadServers: [...h.deadServers, s.t] };
       incident('App server killed', 'danger');
-    } else if (what === 'cache' && s.graph.cache && h.cacheDownAt === null) {
+    } else if (what === 'cache' && (scripted || (s.graph.cache && h.cacheDownAt === null))) {
       s.health = { ...h, cacheDownAt: s.t };
       incident('Cache offline', 'danger');
     } else if (what === 'primary' && h.primaryDownAt === null) {
@@ -263,25 +282,25 @@ export function createSim(sc: Scenario, seed = 1): Sim {
       const g = structuredClone(s.graph);
       switch (a.type) {
         case 'traffic':
-          s = { ...s, rps: clampInt(a.rps, 0, 20_000) };
+          s = { ...s, rps: clampInt(a.rps, trafficFloor(sc, s), CAL.max.rps) };
           break;
         case 'play':
           s = { ...s, playing: a.playing };
           break;
         case 'instances':
-          g.app.instances = clampInt(a.n, 1, 12);
+          g.app.instances = clampInt(a.n, 1, CAL.max.instances);
           break;
         case 'tier':
           g.app.tier = a.tier;
           break;
         case 'cacheHit':
-          if (g.cache) g.cache.hitRatio = Math.min(0.95, Math.max(0, a.ratio));
+          if (g.cache) g.cache.hitRatio = Math.min(CAL.max.hitRatio, Math.max(0, a.ratio));
           break;
         case 'replicas':
-          g.db.replicas = clampInt(a.n, 0, 4);
+          g.db.replicas = clampInt(a.n, 0, CAL.max.replicas);
           break;
         case 'workers':
-          if (g.queue) g.queue.workers = clampInt(a.n, 1, 10);
+          if (g.queue) g.queue.workers = clampInt(a.n, 1, CAL.max.workers);
           break;
         case 'toggle':
           if (a.node === 'cdn') g.cdn = !g.cdn;
@@ -294,7 +313,8 @@ export function createSim(sc: Scenario, seed = 1): Sim {
       }
       if (a.type !== 'traffic' && a.type !== 'play' && a.type !== 'fail') s = { ...s, graph: g };
       // Recompute outputs immediately so readouts react without waiting for a tick.
-      s = { ...s, out: computeFlow(s.graph, s.health, s.t, s.rps, s.backlog).out };
+      const { out } = computeFlow(s.graph, s.health, s.t, s.rps, s.backlog);
+      s = { ...s, out, goal: { ...s.goal, checks: goalChecks(sc.goals, out) } };
       emit();
       return s;
     },
@@ -302,9 +322,10 @@ export function createSim(sc: Scenario, seed = 1): Sim {
       if (!s.playing) return s;
       const t = Math.round((s.t + DT) * 1000) / 1000;
       let rps = s.rps;
-      if (sc.profile) for (const p of sc.profile) if (t >= p.at) rps = p.rps;
+      // The script moves the slider at its own times; in between it is the player's.
+      for (const p of sc.profile ?? []) if (s.t < p.at && t >= p.at) rps = p.rps;
       s = { ...s, t, tick: s.tick + 1, rps };
-      if (sc.failAt && s.t >= sc.failAt.t && s.t - DT < sc.failAt.t) fail(sc.failAt.what);
+      if (sc.failAt && s.t >= sc.failAt.t && s.t - DT < sc.failAt.t) fail(sc.failAt.what, true);
       // Recoveries + promotion incidents.
       const h = s.health;
       if (h.primaryDownAt !== null && Math.abs(s.t - h.primaryDownAt - CAL.promotionS) < DT / 2) {
@@ -343,16 +364,19 @@ export function createSim(sc: Scenario, seed = 1): Sim {
 export function resultLines(sc: Scenario, s: SimState): string[] {
   const { facts } = resultFacts(sc, s);
   const lines = s.goal.status === 'met' ? sc.worked : sc.broke;
-  return lines.map((l) => fill(l, facts));
+  // Never credit a queue the player removed, or report a cost that did not move.
+  return lines.filter((l) => (s.graph.queue || !l.includes('{workersRate}')) && (facts.costPct !== '0' || !l.includes('{costPct}'))).map((l) => fill(l, facts));
 }
 export function resultTitle(sc: Scenario, s: SimState): string {
-  return fill(s.goal.status === 'met' ? sc.resultTitle.met : sc.resultTitle.failed, resultFacts(sc, s).facts);
+  const { met, failed, slow = failed } = sc.resultTitle;
+  return fill(s.goal.status === 'met' ? met : s.out.errorPct > 1 ? failed : slow, resultFacts(sc, s).facts);
 }
 const fill = (l: string, facts: Record<string, string>) => l.replace(/\{(\w+)\}/g, (_, k: string) => facts[k] ?? '');
 
 function resultFacts(sc: Scenario, s: SimState) {
   const o = s.out, g = s.graph;
-  const costPct = Math.round(Math.abs(o.cost / s.startCost - 1) * 100);
+  const cost = s.goal.setup ? monthlyCost(s.goal.setup) : o.cost;
+  const costPct = Math.round(Math.abs(cost / s.startCost - 1) * 100);
   const nodes = o.nodes;
   const hot: [string, number][] = [
     ['App servers', nodes.app?.util ?? 0],
@@ -366,12 +390,13 @@ function resultFacts(sc: Scenario, s: SimState) {
   const facts: Record<string, string> = {
     hit: String(Math.round((g.cache?.hitRatio ?? 0) * 100)),
     db: String(Math.round((nodes.db?.util ?? 0) * 100)),
+    databases: String(g.db.replicas + 1),
     servers: String(g.app.instances),
     tier: g.app.tier,
     headroom: Math.max(0, Math.round(o.appCapacity - (o.offered - (g.cdn ? o.offered * CAL.staticShare * CAL.cdnHit : 0)))).toLocaleString('en-US'),
-    costDir: o.cost >= s.startCost ? 'up' : 'down',
+    costDir: cost >= s.startCost ? 'up' : 'down',
     costPct: String(costPct),
-    cost: `$${o.cost.toLocaleString('en-US')}`,
+    cost: `$${cost.toLocaleString('en-US')}`,
     bottleneck,
     peak: Math.round(peak).toLocaleString('en-US'),
     workersRate: String((g.queue?.workers ?? 0) * CAL.worker.rate),

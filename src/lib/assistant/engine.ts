@@ -34,9 +34,11 @@ function contentAnswer(hit: SearchHit): AssistantResponse {
             desc: hit.body.slice(0, 160),
             tags: hit.tags.slice(0, 2),
             url: hit.external,
+            href: `/projects/${hit.id.replace('project:', '')}/`,
           },
         ],
         buttons: [
+          { label: `Open ${hit.title}`, kind: 'primary', action: 'route', value: `/projects/${hit.id.replace('project:', '')}/` },
           { label: 'Browse all projects', kind: 'ghost', action: 'route', value: 'Projects' },
         ],
       };

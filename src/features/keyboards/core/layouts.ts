@@ -16,6 +16,8 @@ export interface LayoutKey {
   arrow?: string;
   fkey?: boolean;
   gap?: number;
+  /** Short word under the letter (pad layout only). */
+  word?: string;
   row: number;
   cx: number;
   cz: number;
@@ -90,10 +92,32 @@ export function layoutCompact(os: OS): LayoutKey[] {
   return out;
 }
 
-export const layoutFor = (kind: 'full' | 'compact', os: OS) => (kind === 'full' ? layoutFull(os) : layoutCompact(os));
+/**
+ * Phone macropad: six keys in two rows plus a wide accent Enter. Each key's tap action lives in
+ * PadKeyboard; the legends here are the letter plus a short word.
+ */
+export const PAD_COLS = 3;
+const PAD_PITCH = 1.49;
+export function layoutPad(): LayoutKey[] {
+  const small: [string, string, string][] = [
+    ['KeyP', 'P', 'Projects'], ['KeyE', 'E', 'Career'], ['KeyW', 'W', 'Writing'],
+    ['KeyA', 'A', 'Ask'], ['KeyR', 'R', 'Resume'], ['KeyC', 'C', 'Contact'],
+  ];
+  const out: LayoutKey[] = small.map(([code, main, word], i) => ({
+    code, kind: 'alpha', w: PAD_PITCH - 0.06, main, word, row: Math.floor(i / PAD_COLS), cx: ((i % PAD_COLS) - (PAD_COLS - 1) / 2) * PAD_PITCH, cz: Math.floor(i / PAD_COLS) * 1.25 - 1.25,
+  }));
+  out.push({ code: 'Enter', kind: 'accent', w: PAD_COLS * PAD_PITCH - 0.12, main: '↵', word: 'Playground', row: 2, cx: 0, cz: 1.25 });
+  return out;
+}
+
+export type LayoutKind = 'full' | 'compact' | 'pad';
+export const layoutFor = (kind: LayoutKind, os: OS) => (kind === 'full' ? layoutFull(os) : kind === 'compact' ? layoutCompact(os) : layoutPad());
 
 /** Keys every variant must carry (shortcut contract). Mod key is per OS. */
 export const requiredCodes = (os: OS) => [
   os === 'mac' ? 'MetaLeft' : 'ControlLeft',
   'KeyK', 'Enter', 'Slash', 'KeyG', 'KeyA', 'KeyE', 'KeyP', 'KeyW', 'KeyC', 'Escape',
 ];
+
+/** Keys the pad must carry (one per action). */
+export const PAD_CODES = ['KeyP', 'KeyE', 'KeyW', 'KeyA', 'KeyR', 'KeyC', 'Enter'];

@@ -1,94 +1,94 @@
 ---
-title: 'AI Book Reader: Deep Case Study'
+title: 'AI Reader: a deep case study'
 date: '2026-02-10'
 displayDate: 'Feb 2026'
-tldr: 'A privacy-first web app that turns personal documents and web articles into audiobooks using multiple AI TTS providers, built entirely client-side, with offline reading, audio caching and an immersive reader.'
+tldr: 'A privacy-first web app that turns personal documents and web articles into audiobooks using multiple AI TTS providers. It runs entirely client-side, with offline reading, audio caching and an immersive reader.'
 tags: ['AI', 'TTS', 'System Design']
 kind: 'case study'
 timeline: false
 ---
 
 <Lead>
-AI Book Reader is a privacy-first, browser-based application that converts PDFs,
-EPUBs and web articles into immersive audiobooks using multiple AI text-to-speech
-providers, without uploading a single file to a server.
+AI Reader is a privacy-first, browser-based app that converts PDFs, EPUBs and web
+articles into audiobooks using multiple AI text-to-speech providers, without
+uploading a single file to a server.
 </Lead>
 
-## Executive Summary
+## Executive summary
 
-Unlike typical audiobook tools, it:
+Unlike typical audiobook tools, AI Reader:
 
 - Works entirely client-side
 - Supports multiple TTS engines (Browser, Gemini, OpenAI, ElevenLabs)
 - Caches generated audio to minimize API costs
 - Preserves reading progress and playback history
-- Provides a real reader-like experience with chunk highlighting
+- Provides a reader-like experience with chunk highlighting
 - Supports both documents and live web articles
 
-Built as an all-in-one AI narration platform.
+It is built as an all-in-one narration platform.
 
-## Problem Statement
+## Problem statement
 
-Traditional audiobook solutions suffer from:
+Traditional audiobook solutions have these problems:
 
-- Lack of support for personal documents
-- Privacy concerns due to cloud uploads
+- No support for personal documents
+- Privacy concerns from cloud uploads
 - Expensive subscriptions
 - Robotic voices
 - No support for web articles
 - No offline capability
-- Poor reading UX
+- Poor reading experience
 
 ## Solution
 
-Create a unified AI reading platform that:
+Create a unified reading platform that:
 
 - Reads personal files locally
 - Supports premium AI voices when available
 - Works offline using browser TTS
-- Handles large documents via chunking
+- Handles large documents through chunking
 - Preserves structure and formatting
-- Minimizes API usage via caching
+- Minimizes API usage through caching
 - Tracks reading history
 
-## Key Features
+## Key features
 
-### Multi-Source Input
+### Multi-source input
 
 - PDF
 - EPUB
 - Web article links
 - Testing mode sample text
 
-### Multi-Engine TTS Support
+### Multi-engine TTS support
 
-| Provider       | Type    | Use-case          |
+| Provider       | Type    | Use case          |
 | -------------- | ------- | ----------------- |
 | Browser Native | Offline | Free fallback     |
 | Gemini TTS     | Cloud   | Balanced quality  |
 | OpenAI TTS     | Cloud   | Natural voices    |
 | ElevenLabs     | Cloud   | Premium narration |
 
-### Chunk-Based Reading Engine
+### Chunk-based reading engine
 
-Large content is split into manageable segments:
+Large content is split into manageable segments, which:
 
-- Prevents API limits
+- Keeps requests within API limits
 - Enables auto-play sequencing
-- Supports pause/resume
+- Supports pause and resume
 - Allows per-chunk caching
 
-### Audio Caching System
+### Audio caching
 
-Generated audio is stored locally:
+Generated audio is stored locally, which:
 
 - Reduces API cost
 - Improves responsiveness
 - Enables replay without regeneration
 
-### Library and Playback History
+### Library and playback history
 
-Tracks:
+The library tracks:
 
 - Uploaded items
 - Last played timestamp
@@ -96,7 +96,7 @@ Tracks:
 - Playback history
 - Unique entries only
 
-### Reader UX Enhancements
+### Reader experience
 
 - Translucent highlight for active chunk
 - Paragraph preservation
@@ -105,14 +105,14 @@ Tracks:
 - Provider-specific controls
 - Theme support
 
-### Privacy-First Design
+### Privacy-first design
 
 - Files processed locally
 - Encrypted API keys stored in local storage
 - No backend storage
 - Direct provider communication
 
-## System Architecture (High Level)
+## System architecture (high level)
 
 The whole pipeline runs in the browser. Content flows from the user through
 processing and a provider-agnostic adapter layer, then into playback and a local
@@ -134,7 +134,7 @@ Audio Playback Engine
 Local Cache + History
 ```
 
-## Frontend Architecture
+## Frontend architecture
 
 ```text title="frontend-architecture.txt"
 UI Layer (React + shadcn)
@@ -156,7 +156,7 @@ Service Layer
  └─ Cache Manager
 ```
 
-## Reading Flow (Sequence)
+## Reading flow (sequence)
 
 ```text title="reading-flow.txt"
 Upload File / Paste Link
@@ -176,12 +176,12 @@ Check Cache
                    Play Audio
 ```
 
-## TTS Provider Adapter Pattern
+## TTS provider adapter pattern
 
 Each provider implements a unified interface, so the rest of the app never knows
 which engine is talking. Adapters absorb provider-specific differences: request
-formats, voice parameters, authentication, rate limits, and streaming vs batch
-audio.
+formats, voice parameters, authentication, rate limits, and streaming versus
+batch audio.
 
 ```ts title="tts-adapter.ts" {9,10}
 interface TTSAdapter {
@@ -201,9 +201,9 @@ Every provider implements the same generateSpeech(text, settings) contract, so
 the rest of the app never knows which engine is talking.
 </Callout>
 
-## Caching Strategy
+## Caching strategy
 
-Caching is based on both content and settings, so a voice or speed change
+The cache key combines content and settings, so a voice or speed change
 correctly misses the cache instead of replaying stale audio.
 
 ```text title="cache-key.txt"
@@ -225,17 +225,16 @@ Storage:
 - LocalStorage for metadata
 
 <Callout type="tip" title="Cache on the full render signature">
-Hashing every parameter that affects the waveform (not just the text) means a
-voice or speed change correctly misses the cache instead of replaying stale
-audio.
+Hashing every parameter that affects the waveform, not just the text, means a
+voice or speed change misses the cache instead of replaying stale audio.
 </Callout>
 
 <Callout type="warning" title="Mind the storage ceiling">
 IndexedDB quotas vary by browser and device. Large libraries need an eviction
-policy, or the cache will silently fail to write on constrained mobile devices.
+policy, or the cache can silently fail to write on constrained mobile devices.
 </Callout>
 
-## Web Article Processing Pipeline
+## Web article processing pipeline
 
 ```text title="web-pipeline.txt"
 URL Input
@@ -253,13 +252,13 @@ Chunking
 Reader
 ```
 
-Handles titles, paragraphs, lists and sections.
+The pipeline handles titles, paragraphs, lists and sections.
 
-## Data Persistence Model
+## Data persistence model
 
-Stored locally.
+All data is stored locally.
 
-### Library Item
+### Library item
 
 ```ts title="library-item.ts"
 id;
@@ -272,7 +271,7 @@ lastPlayed;
 readerUsed;
 ```
 
-### Playback History
+### Playback history
 
 ```ts title="playback-history.ts"
 itemId;
@@ -281,7 +280,7 @@ reader;
 settingsSnapshot;
 ```
 
-## Performance Optimizations
+## Performance optimizations
 
 - Lazy chunk generation
 - On-demand audio generation
@@ -290,9 +289,9 @@ settingsSnapshot;
 - Client-side processing
 - No server latency
 
-## Trade-Offs Considered
+## Trade-offs considered
 
-### No Backend Architecture
+### No backend
 
 **Advantages**
 
@@ -305,18 +304,18 @@ settingsSnapshot;
 - No cross-device sync
 - Browser storage limits
 
-### Chunking Strategy
+### Chunking strategy
 
-Necessary for long documents, API limits, streaming UX and fine-grained caching.
+Chunking is necessary for long documents, API limits, streaming and fine-grained caching.
 
-## Security Considerations
+## Security considerations
 
 - API keys stored locally only
 - No server transmission
 - No tracking
 - No telemetry
 
-## Future Improvements
+## Future improvements
 
 Potential roadmap:
 
@@ -329,7 +328,7 @@ Potential roadmap:
 - Multiple voices in a story
 - Document OCR support
 
-## Why This Project Stands Out
+## Why this project stands out
 
 This is not a simple CRUD application. It demonstrates:
 
@@ -341,9 +340,9 @@ This is not a simple CRUD application. It demonstrates:
 - Multi-provider abstraction
 - Product-level decision making
 
-## Deployment Model
+## Deployment model
 
-Yet to be deployed, but here is an example:
+The app is a static site, so any static host works. For example:
 
 ```text title="deployment.txt"
 Static Hosting (Vercel / Netlify / GitHub Pages)

@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpDown, Check } from 'lucide-react';
+import { getInput } from '@/input';
 import type { SortOption } from '@/lib/filters/types';
+import s from './filters.module.css';
 
-const mono = 'var(--font-mono)';
-
-/** Icon button + popover for choosing the sort (used on mobile). */
+/** Icon button + popover for choosing the sort (mobile). Animates open and closed. */
 export function SortMenu<T>({
   sorts,
   active,
@@ -21,103 +21,50 @@ export function SortMenu<T>({
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    const offEscape = getInput().handle('escape', () => setOpen(false));
     return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown);
+      offEscape();
     };
   }, [open]);
 
   return (
-    <div style={{ position: 'relative' }} ref={ref}>
+    <div className={s.menuAnchor} ref={ref}>
       <button
+        type="button"
+        className={`${s.key} ${s.square}`}
         onClick={() => setOpen((o) => !o)}
         aria-label="Sort"
         aria-haspopup="menu"
         aria-expanded={open}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 42,
-          height: 42,
-          flex: 'none',
-          background: 'var(--surface-2)',
-          border: `1px solid ${open ? 'var(--line-2)' : 'var(--line)'}`,
-          borderRadius: 10,
-          cursor: 'pointer',
-          color: 'var(--ink-2)',
-        }}
       >
-        <ArrowUpDown size={16} />
+        <ArrowUpDown size={16} aria-hidden />
       </button>
-      {open && (
-        <div
-          role="menu"
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: 48,
-            width: 180,
-            background: 'var(--surface)',
-            border: '1px solid var(--line-2)',
-            borderRadius: 11,
-            boxShadow: 'var(--shadow)',
-            padding: 8,
-            zIndex: 60,
-          }}
-        >
-          <div
-            style={{
-              fontFamily: mono,
-              fontSize: 10,
-              letterSpacing: '0.18em',
-              color: 'var(--ink-3)',
-              padding: '6px 8px',
-            }}
-          >
-            {'// SORT'}
-          </div>
-          {sorts.map((s) => {
-            const isActive = active === s.id;
-            return (
+        {open && (
+          <div role="menu" className={s.menu}>
+            <div className={s.menuLabel}>{'// SORT'}</div>
+            {sorts.map((o) => (
               <button
-                key={s.id}
+                key={o.id}
+                type="button"
                 role="menuitemradio"
-                aria-checked={isActive}
+                aria-checked={active === o.id}
+                className={s.menuItem}
                 onClick={() => {
-                  onSort(s.id);
+                  onSort(o.id);
                   setOpen(false);
                 }}
-                style={{
-                  display: 'flex',
-                  width: '100%',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '9px 8px',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontFamily: mono,
-                  fontSize: 13,
-                  borderRadius: 7,
-                  color: isActive ? 'var(--accent)' : 'var(--ink-2)',
-                }}
               >
-                {s.label}
-                {isActive && <Check size={14} />}
+                {o.label}
+                {active === o.id && <Check size={14} aria-hidden />}
               </button>
-            );
-          })}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
     </div>
   );
 }

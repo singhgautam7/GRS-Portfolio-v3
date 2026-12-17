@@ -7,24 +7,6 @@
    script in src/components/providers/ThemeProvider.tsx.
    ========================================================================== */
 
-/* Legacy v3.0 token names still read by pre-refresh components. Each maps onto
-   a design token; delete this block once those components are restyled. */
-:root,
-[data-theme='light'],
-[data-theme='dark'] {
-  --surface-3: var(--surface-sunk);
-  --accent-2: var(--accent-text);
-  --ink-faint: var(--ink-3);
-  --bubble-user: var(--accent-soft);
-  --grid: transparent; /* the design has no blueprint grid */
-  --grid-quiet: transparent;
-  --shadow: var(--shadow-2);
-  --avatar-glow: var(--shadow-1);
-  --hero-surface: var(--bg);
-  --ambient-core: var(--accent-soft);
-  --ambient-mid: var(--accent-soft);
-}
-
 /* OS-aware legends without hydration shift: render every OS variant, CSS shows
    the one matching html[data-os] (see components/ui/Keycap2D ModKey). */
 [data-os-only] {
@@ -67,27 +49,48 @@ html[data-theme='dark'] [data-theme-only='light'] {
 @keyframes pageIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
 }
-/* Page changes: each route's <main> fades in. */
-main {
-  animation: pageIn var(--dur-slow) var(--ease-out) both;
+/* Page changes: a card morphs into its page with a View Transition; every other page simply fades in,
+   with what is in view already in place (no cards popping in after it). */
+html[data-arriving] main {
+  animation: pageIn var(--dur-base) var(--ease-out);
 }
-/* Theme switch: a crossfade of the whole page at the design's 380ms "page colours" timing
-   (View Transitions; instant where unsupported). */
+html[data-theme][data-arriving] .grs-reveal {
+  transition: none;
+}
+html:active-view-transition main {
+  animation: none;
+}
+/* The router scrolls a new page's <main> into view; keep it clear of the sticky bar. */
+main {
+  scroll-margin-top: var(--bar-height);
+}
+/* Root crossfade, also used by the theme switch (design: 380ms "page colours"). */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: var(--dur-slow);
   animation-timing-function: var(--ease-out);
 }
+/* A clicked card grows into the next page's title block. */
+::view-transition-group(page-card) {
+  animation-duration: var(--dur-slow);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(page-card),
+::view-transition-new(page-card) {
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
 @media (prefers-reduced-motion: reduce) {
-  main {
+  html[data-arriving] main {
     animation: none;
   }
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation: none;
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 /* No keyboard hints on touch-only devices. */
@@ -103,13 +106,15 @@ main {
 html {
   scroll-behavior: smooth;
   background: var(--bg);
+  /* Always keep the scrollbar's space (Ask has none), so the bar never shifts sideways. */
+  overflow-y: scroll;
 }
 body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -134,397 +139,32 @@ body {
   box-shadow: var(--focus-ring);
 }
 
-/* ---- keyframes (from the design) ---- */
-@keyframes grsblink {
-  0%,
-  49% {
-    opacity: 1;
-  }
-  50%,
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes grsdot {
-  0%,
-  100% {
-    opacity: 0.4;
-    transform: scale(0.82);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-@keyframes grsup {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes grsfade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes grsspin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes grsshimmer {
-  0% {
-    background-position: -360px 0;
-  }
-  100% {
-    background-position: 360px 0;
-  }
-}
-@keyframes grstype {
-  0%,
-  60%,
-  100% {
-    opacity: 0.3;
-    transform: translateY(0);
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
-
-/* ---- reusable utilities ---- */
-.grs-h2 .grs-anchor {
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.grs-h2:hover .grs-anchor,
-.grs-h2:focus-within .grs-anchor {
-  opacity: 1;
-}
-.grs-skel {
-  background: linear-gradient(
-    90deg,
-    var(--surface-2) 0px,
-    var(--surface-3) 180px,
-    var(--surface-2) 360px
-  );
-  background-size: 720px 100%;
-  animation: grsshimmer 1.4s linear infinite;
-}
-.grs-rail {
-  scrollbar-width: none;
-}
-.grs-rail::-webkit-scrollbar {
-  display: none;
-}
-
-/* faint blueprint grid — applied behind the hero only, radial-masked */
-.grs-hero-grid {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 30px 30px;
-  -webkit-mask-image: radial-gradient(100% 65% at 50% 32%, #000 20%, transparent 72%);
-  mask-image: radial-gradient(100% 65% at 50% 32%, #000 20%, transparent 72%);
-}
-
-/* hero suggestion chips: wrapped + centered on larger screens, a single
-   horizontally-scrollable row with a right edge-fade on mobile (swipeable). */
-.hero-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 9px;
-  justify-content: center;
-  margin-top: 18px;
-  width: 100%;
-}
-.hero-chips > .grs-chip {
-  flex: none;
-}
-@media (max-width: 640px) {
-  .hero-chips {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    padding: 0 22px 2px 2px;
-    scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent 100%);
-    mask-image: linear-gradient(90deg, #000 78%, transparent 100%);
-    scroll-snap-type: x proximity;
-  }
-  .hero-chips::-webkit-scrollbar {
-    display: none;
-  }
-  .hero-chips > .grs-chip {
-    scroll-snap-align: start;
-  }
-}
-
-/* ---- hero ambient field (compositor-only: transform + opacity) ----
-   Pre-rasterized blurred radial-gradient layers; the blur is static, only
-   transform/opacity animate. Each layer is its own compositor layer. The glow
-   blends with the hero surface via the theme-aware blend mode. */
-.ambient-root {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
-}
-.ambient-cursor {
-  position: absolute;
-  inset: 0;
-  will-change: transform;
-}
-.ambient-glow,
-.ambient-boost,
-.ambient-ripple {
-  position: absolute;
-  left: 50%;
-  border-radius: 50%;
-  pointer-events: none;
-}
-/* Blend the glow with the hero surface. `mix-blend-mode` does NOT accept a
-   var() value (it silently falls back to `normal`), so set the keyword
-   literally per theme: additive screen on dark (light glow on black), multiply
-   on light (a soft tinted darkening that stays visible on the pale surface). */
-.ambient-glow,
-.ambient-boost,
-.ambient-ripple,
-.ambient-pointer {
-  mix-blend-mode: screen;
-}
-[data-theme='light'] .ambient-glow,
-[data-theme='light'] .ambient-boost,
-[data-theme='light'] .ambient-ripple,
-[data-theme='light'] .ambient-pointer {
-  mix-blend-mode: multiply;
-}
-/* A dedicated bloom that tracks the cursor directly across the hero (handoff
-   §6.5). Positioned at the origin and translated to the pointer each frame. */
-.ambient-pointer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 56vmin;
-  height: 56vmin;
-  margin-left: -28vmin;
-  margin-top: -28vmin;
-  border-radius: 50%;
-  background: radial-gradient(circle closest-side, var(--ambient-core), transparent 66%);
-  filter: blur(46px);
-  opacity: 0;
-  transition: opacity 0.45s ease;
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-.ambient-glow {
-  top: 42%;
-  width: 176vmin;
-  height: 176vmin;
-  margin-left: -88vmin;
-  margin-top: -88vmin;
-  background: radial-gradient(
-    circle closest-side,
-    var(--ambient-core),
-    var(--ambient-mid) 42%,
-    transparent 72%
-  );
-  filter: blur(44px);
-  will-change: transform, opacity;
-}
-.ambient-boost {
-  top: 48%;
-  width: 66vmin;
-  height: 66vmin;
-  margin-left: -33vmin;
-  margin-top: -33vmin;
-  background: radial-gradient(circle closest-side, var(--ambient-core), transparent 64%);
-  filter: blur(40px);
-  opacity: 0;
-  transition: opacity 0.45s ease;
-  will-change: opacity;
-}
-.ambient-root[data-active='1'] .ambient-boost {
-  opacity: 0.55;
-}
-.ambient-ripple {
-  top: 62%;
-  width: 42vmin;
-  height: 42vmin;
-  margin-left: -21vmin;
-  margin-top: -21vmin;
-  background: radial-gradient(
-    circle closest-side,
-    transparent 34%,
-    var(--ambient-core) 55%,
-    transparent 72%
-  );
-  filter: blur(10px);
-  will-change: transform, opacity;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ambient-boost,
-  .ambient-pointer {
-    transition: none !important;
-  }
-  .ambient-pointer {
-    display: none;
-  }
-}
-
-/* quiet landing grid below the hero */
-.grs-landing-grid {
-  background-image:
-    linear-gradient(var(--grid-quiet) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-quiet) 1px, transparent 1px);
-  background-size: 64px 64px;
-  background-position: center top;
-}
-
-/* ---- interaction utilities (hover/focus) ---- */
-.grs-chip {
-  transition:
-    border-color 0.18s,
-    color 0.18s,
-    transform 0.18s;
-}
-.grs-chip:hover {
-  border-color: var(--line-2);
-  color: var(--ink);
-  transform: translateY(-1px);
-}
-.grs-send {
-  transition:
-    transform 0.15s,
-    filter 0.15s;
-}
-.grs-send:hover {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
-}
-.grs-nav-btn {
-  transition:
-    border-color 0.15s,
-    color 0.15s,
-    background 0.15s;
-}
-.grs-nav-btn:hover {
-  border-color: var(--line-2);
-  color: var(--ink);
-}
-.grs-card-btn {
-  transition:
-    border-color 0.18s,
-    transform 0.18s,
-    box-shadow 0.18s;
-}
-.grs-card-btn:hover {
-  border-color: var(--line-2);
-  transform: translateY(-2px);
-}
-.grs-ghost-btn {
-  transition:
-    border-color 0.15s,
-    color 0.15s,
-    transform 0.15s;
-}
-.grs-ghost-btn:hover {
-  border-color: var(--line-2);
-  color: var(--ink);
-  transform: translateY(-1px);
-}
-.grs-link:hover {
-  filter: brightness(1.1);
-}
-/* Resume button collapses out of the navbar on small screens (Jump-to + hero
-   cover it), per the handoff. */
-@media (max-width: 560px) {
-  .grs-resume-btn {
-    display: none !important;
-  }
-}
-
-/* Archive filter bar: full controls (Filters text button, count, segmented
-   SORT) on larger screens; compact icon controls (filter + sort dropdown) in
-   the search row on mobile. */
-.fb-desktop {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.fb-mobile {
-  display: none;
-  gap: 8px;
-  flex: none;
-}
-@media (max-width: 640px) {
-  .fb-desktop,
-  .fb-sort-desktop {
-    display: none !important;
-  }
-  .fb-mobile {
-    display: flex;
-  }
-}
-.grs-reveal {
+html[data-theme] .grs-reveal {
   opacity: 0;
   transform: translateY(16px);
   transition:
-    opacity 0.6s cubic-bezier(0.2, 0.7, 0.2, 1),
-    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+    opacity var(--dur-xslow) var(--ease-out),
+    transform var(--dur-xslow) var(--ease-out);
+  transition-delay: calc(var(--reveal-i, 0) * var(--stagger-item));
 }
-.grs-reveal[data-revealed='1'] {
+html[data-theme] .grs-reveal[data-revealed='1'] {
   opacity: 1;
   transform: none;
+}
+@media print {
+  html[data-theme] .grs-reveal {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  [data-blink] {
-    animation: none !important;
-    opacity: 1 !important;
-  }
-  .grs-skel {
-    animation: none !important;
-  }
-  .grs-h2 .grs-anchor {
-    opacity: 0.5;
-  }
-  .grs-chip,
-  .grs-send,
-  .grs-card-btn,
-  .grs-ghost-btn,
-  .grs-reveal {
-    transition: none !important;
-  }
-  .grs-reveal {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-}
-
-/* Experience section responsive layout overrides */
-@media (max-width: 640px) {
-  .grs-exp-content-wrapper {
-    flex-direction: column !important;
-    gap: 6px !important;
-  }
-  .grs-exp-date {
-    min-width: auto !important;
-    padding-top: 0 !important;
+  html[data-theme] .grs-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }

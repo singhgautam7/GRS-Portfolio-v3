@@ -13,10 +13,34 @@
   top: 84px;
   right: 378px;
   bottom: 140px;
-  transition: opacity var(--dur-slow);
+  transition:
+    opacity var(--dur-slow) var(--ease-out),
+    transform var(--dur-slow) var(--ease-out);
 }
+/* Behind the scenario picker: the scene keeps moving as a quiet backdrop. */
 .scene[data-dim='true'] {
-  opacity: 0.9;
+  opacity: 0.85;
+  transform: scale(1.3);
+}
+/* Goal met: the scene glows once and the packets pulse. */
+.scene[data-win='true'] {
+  animation: sceneWin var(--dur-xslow) var(--ease-out);
+}
+.scene[data-win='true'] circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: packetPulse var(--dur-slow) var(--ease-spring) 2;
+}
+@keyframes sceneWin {
+  40% {
+    filter: drop-shadow(0 0 28px var(--ok));
+    transform: scale(1.015);
+  }
+}
+@keyframes packetPulse {
+  50% {
+    transform: scale(2);
+  }
 }
 .label {
   font-family: var(--font-mono);
@@ -101,9 +125,10 @@
   border: 1px solid var(--line-2);
   background: var(--surface);
   color: var(--ink);
+  font: inherit;
   font-size: var(--fs-small);
-  text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
 }
 .topMid {
   display: flex;
@@ -153,7 +178,7 @@
   border-color: var(--danger);
 }
 .caret {
-  font-size: var(--fs-micro);
+  margin-right: -4px;
   color: var(--ink-3);
 }
 .reset {
@@ -181,6 +206,7 @@
   border: 1px solid var(--line-2);
   box-shadow: var(--shadow-overlay);
   z-index: 7;
+  transform-origin: top right;
 }
 .breakItem {
   display: flex;
@@ -274,14 +300,6 @@
   color: var(--ink);
   box-shadow: var(--cap-ui-pressed);
 }
-.railKey[data-state='soon'] {
-  opacity: 0.45;
-  cursor: default;
-}
-.railKey[data-state='soon']:active {
-  transform: none;
-  box-shadow: var(--cap-ui-raised);
-}
 .railCount {
   position: absolute;
   top: -5px;
@@ -330,6 +348,15 @@
   flex-direction: column;
   gap: 10px;
   z-index: 3;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out),
+    visibility var(--dur-base);
+}
+.side[data-hidden='true'] {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(12px);
 }
 .goal {
   padding: 16px 18px;
@@ -343,6 +370,7 @@
 .goalStatus {
   font-family: var(--font-mono);
   font-size: 10.5px;
+  white-space: nowrap;
 }
 .goalText {
   font-size: var(--fs-small);
@@ -390,7 +418,7 @@
 }
 .bar div {
   height: 100%;
-  background: var(--ok);
+  background: var(--accent);
   border-radius: 3px;
   transition: width var(--dur-base) linear;
 }
@@ -405,7 +433,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) 92px;
   gap: 2px 12px;
   align-items: center;
 }
@@ -415,6 +443,9 @@
 }
 .sparkWrap {
   grid-row: span 2;
+  grid-column: 2;
+  width: 92px;
+  min-width: 0;
 }
 .sparkWrap svg {
   display: block;
@@ -426,7 +457,9 @@
 .metricValue {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 0 8px;
   margin-top: 4px;
   font-size: 24px;
   font-weight: var(--fw-semibold);
@@ -456,6 +489,7 @@
   flex-direction: column;
   gap: 14px;
   z-index: 5;
+  transform-origin: top right;
 }
 .inspHead {
   display: flex;
@@ -617,16 +651,20 @@
 }
 .traffic {
   height: 28px;
+  touch-action: pan-y; /* a horizontal drag moves the slider, never the page */
+}
+.mControls .traffic {
+  height: 44px;
 }
 .traffic::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--tone) var(--fill), var(--surface-2) var(--fill));
+  background: linear-gradient(90deg, var(--accent) var(--fill), var(--surface-2) var(--fill));
 }
 .traffic::-moz-range-track {
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--tone) var(--fill), var(--surface-2) var(--fill));
+  background: linear-gradient(90deg, var(--accent) var(--fill), var(--surface-2) var(--fill));
 }
 .traffic::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -645,15 +683,15 @@
   background: var(--cap-ui-bg);
   box-shadow: var(--cap-ui-shadow), var(--shadow-1);
 }
-.traffic:disabled {
-  cursor: default;
-}
 .range:focus-visible,
 .traffic:focus-visible {
   box-shadow: none;
   outline: 2px solid var(--accent);
   outline-offset: 4px;
   border-radius: 6px;
+}
+.traffic:focus-visible {
+  outline-offset: 0; /* clear of the readout above it */
 }
 
 /* traffic card */
@@ -684,11 +722,39 @@
   font-size: 18px;
   cursor: pointer;
 }
+/* 2× speed, and Share on phones: a quiet key that stays lit while it is on. */
+.speed {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -10px; /* the play key and this one read as a pair */
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.speed[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.mBtns .speed {
+  width: auto;
+  height: 48px;
+  margin: 0;
+}
 .trafficBody {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 5px; /* three rows inside the design's 104px card */
+  line-height: 1;
 }
 .trafficLabel {
   font-size: var(--fs-small);
@@ -751,27 +817,44 @@
 /* scenario picker */
 .scrim {
   position: absolute;
-  inset: 68px 0 0 0;
-  background: var(--scrim);
+  inset: 0;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--bg) 78%, transparent) 25%, color-mix(in srgb, var(--bg) 10%, transparent) 100%);
   z-index: 5;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-slow) var(--ease-out),
+    visibility var(--dur-slow);
+}
+.scrim[data-open='false'] {
+  opacity: 0;
+  visibility: hidden;
 }
 .pickerWrap {
   position: absolute;
   left: 50%;
-  top: 150px;
-  transform: translateX(-50%);
+  top: calc(50% + 34px);
+  transform: translate(-50%, -50%);
   width: min(1040px, calc(100% - 48px));
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 28px;
   align-items: center;
   z-index: 6;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    translate var(--dur-base) var(--ease-out),
+    visibility var(--dur-base);
+}
+.pickerWrap[data-open='false'] {
+  opacity: 0;
+  translate: 0 16px;
+  visibility: hidden;
 }
 .pickerHead {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   text-align: center;
 }
 .pickTag {
@@ -780,41 +863,57 @@
   letter-spacing: 0.16em;
   color: var(--ink-2);
   background: var(--surface);
+  border: 1px solid var(--line);
   padding: 6px 12px;
   border-radius: var(--r-pill);
 }
 .pickTitle {
   margin: 0;
+  max-width: 24ch;
   font-size: 44px;
   font-weight: var(--fw-semibold);
   letter-spacing: -0.035em;
   line-height: 1.05;
   color: var(--ink);
-  background: var(--bg);
-  padding: 6px 18px;
-  border-radius: 12px;
+  text-wrap: balance;
+}
+.pickIntro {
+  margin: 0;
+  max-width: 52ch;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: balance;
 }
 .pickGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
 }
-.pickCard {
+.pickGrid .pickCard {
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 24px 26px;
   border-radius: var(--r-xl);
-  background: var(--surface);
-  border: 1px solid var(--line-2);
+  border-color: var(--line-2);
   box-shadow: var(--shadow-2);
-  color: var(--ink);
+  font-family: inherit;
   text-align: left;
   cursor: pointer;
 }
-.pickCard[data-first='true'],
-.pickCard:hover {
+.pickerWrap[data-open='true'] .pickCard {
+  animation: pickIn var(--dur-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger-item));
+}
+@keyframes pickIn {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+.pickGrid .pickCard:hover {
   border-color: var(--accent);
 }
 .pickRow {
@@ -836,13 +935,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: auto;
+  padding-top: 6px;
   font-size: var(--fs-small);
   font-weight: var(--fw-medium);
 }
 
 /* result card */
 .result {
+  margin: auto;
   width: 600px;
   border-radius: 24px;
 }
@@ -868,6 +969,18 @@
   letter-spacing: -0.03em;
   line-height: 1.08;
   text-wrap: balance;
+}
+.score {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+  color: var(--accent-text);
+}
+.briefGoal {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--ink-2);
 }
 .resultStats {
   display: grid;
@@ -913,24 +1026,65 @@
   margin-top: 4px;
   flex-wrap: wrap;
 }
-.primary,
-.secondary {
-  height: 48px;
-  padding: 0 22px;
+
+.resultBtns:has(> :nth-child(4)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.resultBtns:has(> :nth-child(4)) > * {
+  padding-inline: 8px;
+}
+
+/* Goal met: the card pops with the spring, the dot rings out, the stats key in one by one. */
+.resultInner[data-status='met'] {
+  animation: resultPop var(--dur-slow) var(--ease-spring) var(--dur-base) backwards;
+}
+.resultInner[data-status='met'] .bigDot {
+  box-shadow: 0 0 0 0 var(--ok);
+  animation: dotRing var(--dur-xslow) var(--ease-out) var(--dur-base) 2;
+}
+.resultInner[data-status='met'] .resultStat {
+  animation: resultPop var(--dur-slow) var(--ease-spring) backwards;
+}
+.resultInner[data-status='met'] .resultStat:nth-child(1) {
+  animation-delay: calc(var(--dur-base) + var(--stagger-item));
+}
+.resultInner[data-status='met'] .resultStat:nth-child(2) {
+  animation-delay: calc(var(--dur-base) + 2 * var(--stagger-item));
+}
+.resultInner[data-status='met'] .resultStat:nth-child(3) {
+  animation-delay: calc(var(--dur-base) + 3 * var(--stagger-item));
+}
+/* Failure: no bounce, just a calm fade. */
+.resultInner[data-status='failed'] {
+  animation: resultFade var(--dur-base) var(--ease-out) backwards;
+}
+@keyframes resultPop {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(10px);
+  }
+}
+@keyframes resultFade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dotRing {
+  to {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+.resultHint {
+  margin: 0;
+  padding: 12px 14px;
   border-radius: var(--r-md);
-  font-size: 15px;
-  font-weight: var(--fw-medium);
-  cursor: pointer;
-}
-.primary {
-  border: none;
-  background: var(--ink);
-  color: var(--bg);
-}
-.secondary {
   border: 1px solid var(--line-2);
-  background: transparent;
-  color: var(--ink);
+  border-left: 3px solid var(--warn);
+  background: var(--surface-2);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--ink-2);
 }
 
 @media (max-width: 1280px) {
@@ -942,12 +1096,46 @@
   }
 }
 
+/* Short laptop screens: six scenarios and the whole metrics column still fit. */
+@media (max-height: 800px) {
+  .page .pickerWrap {
+    gap: 16px;
+  }
+  .page .pickTitle {
+    font-size: 34px;
+  }
+  .page .pickGrid .pickCard {
+    gap: 8px;
+    padding: 18px 22px;
+  }
+  .side,
+  .goal {
+    gap: 6px;
+  }
+  .metric {
+    padding: 8px 16px;
+  }
+  .metricSub {
+    display: none;
+  }
+  .sparkWrap {
+    grid-row: auto;
+  }
+  .metricValue {
+    margin-top: 0;
+  }
+}
+
 /* ---------- mobile (4d) ---------- */
 .mPage {
   position: relative;
   min-height: 100dvh;
   padding-bottom: 220px;
   background: var(--bg);
+}
+.mPage[data-landing='true'] {
+  min-height: 0;
+  padding-bottom: var(--tabbar-height, 0px);
 }
 .mTop {
   height: 52px;
@@ -967,8 +1155,9 @@
   border: 1px solid var(--line-2);
   background: var(--surface);
   color: var(--ink);
+  font: inherit;
   font-size: var(--fs-small);
-  text-decoration: none;
+  cursor: pointer;
 }
 .mTitle {
   display: flex;
@@ -1011,9 +1200,34 @@
   font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
+.mGoal {
+  margin: 8px 16px 0;
+  padding: 12px 14px;
+}
 .mScene {
-  height: 330px;
-  margin-top: 12px;
+  height: 230px; /* the design's 330px, less the goal and component rows it did not have */
+}
+/* Component row: the desktop rail with full names, one swipeable line. */
+.mRail {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mRail :is(.railGroup, .railGrid) {
+  display: contents;
+}
+.mRail :is(.railTitle, .railNote) {
+  display: none;
+}
+.mRail .railKey {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 .mHint {
   margin: 12px 16px 0;
@@ -1031,7 +1245,7 @@
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: 28px;
+  bottom: calc(var(--tabbar-height, 0px) + 28px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1050,13 +1264,14 @@
   font-weight: var(--fw-semibold);
 }
 .mTraffic strong {
+  white-space: nowrap;
   font-size: 22px;
   letter-spacing: -0.02em;
 }
 .mBtns {
   display: grid;
-  grid-template-columns: 56px 1fr;
-  gap: 10px;
+  grid-template-columns: 44px 44px 44px 1fr;
+  gap: 8px;
 }
 .mPlay {
   height: 48px;
@@ -1077,10 +1292,12 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: var(--fs-small);
   font-weight: var(--fw-medium);
+  white-space: nowrap;
   cursor: pointer;
 }
+
 .mPage .pickerWrap {
   position: static;
   transform: none;
@@ -1089,8 +1306,6 @@
 }
 .mPage .pickTitle {
   font-size: 28px;
-  background: none;
-  padding: 0;
 }
 .mPage .pickGrid {
   grid-template-columns: 1fr;
@@ -1104,5 +1319,154 @@
   }
   .resultTitle {
     font-size: 26px;
+  }
+}
+
+/* ---------- panels ease in and out (closed state is the base, open is data-open) ---------- */
+.inspector,
+.breakAnchor .breakMenu,
+.railTip {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px) scale(0.97);
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out),
+    visibility var(--dur-base);
+}
+.railTip {
+  transform: translateY(-50%) translateX(-8px);
+}
+.inspector[data-open='true'],
+.breakAnchor .breakMenu[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.railTip[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%);
+}
+@starting-style {
+  .inspector[data-open='true'],
+  .breakAnchor .breakMenu[data-open='true'] {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  .railTip[data-open='true'] {
+    opacity: 0;
+    transform: translateY(-50%) translateX(-8px);
+  }
+}
+/* Component settings on a phone: the same panel, inside the bottom sheet. */
+.inspector.mInspector {
+  position: static;
+  width: auto;
+  padding: 12px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  border: none;
+  box-shadow: none;
+  transition: none;
+}
+.mInspector .stepper button,
+.mInspector .tiers button {
+  min-width: 48px;
+  height: 44px;
+}
+.mInspector .range {
+  height: 44px;
+}
+/* ---------- everything clickable moves like a key ---------- */
+.back,
+.breakBtn,
+.reset,
+.play,
+.speed,
+.remove,
+.mBack,
+.mPlay,
+.mBreak {
+  transition:
+    transform var(--dur-fast) var(--ease-press),
+    box-shadow var(--dur-fast) var(--ease-press),
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.back:hover,
+.breakBtn:hover,
+.reset:hover,
+.play:hover,
+.speed:hover,
+.remove:hover,
+.mBack:hover,
+.mPlay:hover,
+.mBreak:hover {
+  transform: translateY(var(--key-rise));
+  box-shadow: var(--key-edge);
+}
+.back:active,
+.breakBtn:active,
+.reset:active,
+.play:active,
+.speed:active,
+.remove:active,
+.mBack:active,
+.mPlay:active,
+.mBreak:active {
+  transform: translateY(var(--key-travel));
+  box-shadow: none;
+  transition-duration: var(--dur-instant);
+}
+.railKey {
+  transition:
+    transform var(--dur-fast) var(--ease-press),
+    box-shadow var(--dur-fast) var(--ease-press);
+}
+.railKey:hover {
+  transform: translateY(var(--key-rise));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .scene[data-win='true'],
+  .scene[data-win='true'] circle,
+  .side,
+  .scrim,
+  .pickerWrap,
+  .pickerWrap[data-open='true'] .pickCard,
+  .inspector,
+  .breakAnchor .breakMenu,
+  .railTip,
+  .resultInner,
+  .resultInner .bigDot,
+  .resultInner .resultStat,
+  .back,
+  .breakBtn,
+  .reset,
+  .play,
+  .speed,
+  .remove,
+  .railKey,
+  .mBack,
+  .mPlay,
+  .mBreak,
+  .bar div {
+    animation: none !important;
+    transition: none !important;
+  }
+  .back:hover,
+  .breakBtn:hover,
+  .reset:hover,
+  .play:hover,
+  .speed:hover,
+  .remove:hover,
+  .railKey:hover,
+  .mBack:hover,
+  .mPlay:hover,
+  .mBreak:hover {
+    transform: none;
+  }
+  .pickerWrap[data-open='false'] {
+    translate: none;
   }
 }

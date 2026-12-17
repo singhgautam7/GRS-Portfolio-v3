@@ -2,18 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { ChromeContext } from './ChromeContext';
 import { getInput } from '@/input';
 import { NAV_TARGETS } from '@/input/layer';
 import { useSiteNav } from '@/lib/navigation';
-import { prefersReducedMotion } from '@/lib/reduced-motion';
+import { PageTransitions, useNavigate } from './PageTransitions';
 import { getPrefs, hydratePrefs, subscribePrefs } from '@/features/keyboards/prefs';
 import { getKeyboardBridge } from '@/features/keyboards/bridge';
 import { TopBar } from '@/features/chrome/TopBar';
 import { Footer } from '@/features/chrome/Footer';
 import { Toast } from '@/features/chrome/Toast';
-import { dur } from '@/lib/tokens';
+import { TabBar } from '@/features/chrome/TabBar';
+import { useCompact } from '@/features/chrome/useCompact';
 
 // Overlays are not needed for first paint: their code loads on demand.
 const CommandPalette = dynamic(() => import('@/features/command-palette/CommandPalette'), { ssr: false });
@@ -26,7 +27,7 @@ const AskWidget = dynamic(() => import('@/features/ask/AskWidget'), { ssr: false
  */
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname().replace(/\/+$/, '') || '/';
-  const router = useRouter();
+  const navigate = useNavigate();
   const { goSection } = useSiteNav();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteOrigin, setPaletteOrigin] = useState<DOMRect | null>(null);
@@ -43,6 +44,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
 
   const isPlayground = pathname === '/playground';
   const isAsk = pathname === '/askme';
+  const compact = useCompact();
 
   const openPalette = useCallback((origin?: DOMRect | null) => {
     setShortcutsOpen(false);
@@ -68,27 +70,22 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           new Promise((r) => setTimeout(r, 850)),
         ]);
       }
-      // v1 transition: crossfade out, then the playground fades in on mount.
-      const main = document.querySelector('main');
-      if (main && !prefersReducedMotion()) {
-        await main.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur.base, fill: 'forwards' }).finished;
-      }
-      router.push('/playground');
+      navigate('/playground/');
     } finally {
       playing.current = false;
     }
-  }, [pathname, router]);
+  }, [navigate, pathname]);
 
   // The input layer: attached once for the whole app.
   useEffect(() => {
     const detach = getInput().attach(window, document);
     return () => detach();
   }, []);
+  useEffect(() => hydratePrefs(), []);
   useEffect(() => {
-    hydratePrefs();
-    // Audio code loads only once sound is on (muted by default). One connection per page, even
-    // when effects run twice (dev Strict Mode) or modules hot-reload: two engines would play every
-    // sound twice, slightly offset.
+    if (pathname !== '/') return; // keys only sound in the landing hero
+    // Audio code loads only while sound is on. One connection per page, even when effects run twice
+    // (dev Strict Mode) or modules hot-reload: two engines would play every sound twice, offset.
     const maybeConnect = () => {
       const g = globalThis as { __grsAudio?: boolean };
       if (g.__grsAudio || getPrefs().muted) return;
@@ -97,7 +94,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
     };
     maybeConnect();
     return subscribePrefs(maybeConnect);
-  }, []);
+  }, [pathname]);
 
   // Give shortcuts their meaning.
   useEffect(() => {
@@ -119,10 +116,11 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       input.handle('escape', () => {
         if (!isPlayground) setAskOpen(false);
       }),
+      input.handle('go:timeline', () => navigate('/timeline/')),
       ...NAV_TARGETS.map(([id, target]) => input.handle(id, () => goSection(target))),
     ];
     return () => offs.forEach((f) => f());
-  }, [goPlayground, goSection, isPlayground]);
+  }, [goPlayground, goSection, isPlayground, navigate]);
 
   // Overlays that own typing pause the keyboard mirroring and shortcuts.
   useEffect(() => {
@@ -148,13 +146,16 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
         goPlayground: () => void goPlayground(),
       }}
     >
+      <PageTransitions />
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      {!isPlayground && <TopBar overlay={pathname === '/'} />}
+      {/* The playground's landing has the site bars too; html[data-scene] hides them inside a scenario. */}
+      <TopBar overlay={pathname === '/' || isPlayground} />
       {children}
       {!isPlayground && !isAsk && <Footer />}
-      {!isPlayground && !isAsk && <AskWidget />}
+      {!isPlayground && !isAsk && !compact && <AskWidget />}
+      <TabBar />
       {used.palette && <CommandPalette />}
       {used.sheet && <ShortcutsSheet />}
       <Toast message={toastMsg} />

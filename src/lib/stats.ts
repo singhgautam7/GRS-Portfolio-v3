@@ -40,20 +40,3 @@ export function computeStats(now: Date = new Date()): SiteStats {
 }
 
 export const stats: SiteStats = computeStats();
-
-/** The About "stats strip" cells, derived. Mirrors the handoff's strip layout. */
-export interface StatCell {
-  num: string;
-  unit: string;
-  label: string;
-}
-
-export function aboutStatCells(s: SiteStats = stats): StatCell[] {
-  return [
-    { num: s.experienceLabel, unit: ' yrs', label: 'EXPERIENCE' },
-    { num: String(s.projectCount), unit: '', label: 'PROJECTS' },
-    { num: String(s.roleCount), unit: '', label: 'ROLES' },
-    { num: String(s.pypiPackages), unit: '', label: 'PyPI PACKAGES' },
-    { num: String(s.appsShipped), unit: '', label: 'APPS SHIPPED' },
-  ];
-}

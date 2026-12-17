@@ -77,10 +77,20 @@ button.cap {
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: opacity var(--dur-fast) var(--ease-out);
+  transition:
+    transform var(--dur-fast) var(--ease-press),
+    box-shadow var(--dur-fast) var(--ease-press),
+    border-color var(--dur-fast) var(--ease-out);
 }
+/* Everything clickable moves like a key: it rises on hover and bottoms out on press. */
 .btn:hover {
-  opacity: 0.8;
+  transform: translateY(var(--key-rise));
+  box-shadow: var(--key-edge);
+}
+.btn:active {
+  transform: translateY(var(--key-travel));
+  box-shadow: none;
+  transition-duration: var(--dur-instant);
 }
 .btn[data-size='md'] {
   height: 48px;
@@ -160,6 +170,8 @@ button.cap {
 
 /* ---------- Dialog (native <dialog>) ---------- */
 .dialog {
+  /* Tailwind's reset drops the browser's centering margin. */
+  margin: auto;
   padding: 0;
   border: 1px solid var(--line-2);
   border-radius: var(--r-xl);
@@ -266,13 +278,32 @@ button.cap {
   white-space: nowrap;
   pointer-events: none;
   z-index: var(--z-toast);
+  transform: translate(var(--tip-x, 0), 4px) scale(0.96);
+  transform-origin: bottom center;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    visibility 0s linear var(--dur-fast);
+}
+.tip[data-open='true'] {
+  transform: translate(var(--tip-x, 0), 0) scale(1);
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
 }
 .tip[data-align='end'] {
   right: -6px;
 }
 .tip[data-align='center'] {
+  --tip-x: -50%;
   left: 50%;
-  transform: translateX(-50%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    transition: none;
+  }
 }
 .tip::after {
   content: '';
@@ -337,5 +368,129 @@ button.cap {
 @media (prefers-reduced-motion: reduce) {
   .liveDot {
     animation: none;
+  }
+}
+
+/* ---------- Card ---------- */
+/* Zero specificity: stylesheet order varies per build, so any page's own layout must always win. */
+:where(.card) {
+  display: block;
+}
+.card {
+  box-sizing: border-box;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  color: var(--ink);
+  text-decoration: none;
+}
+.card[data-interactive] {
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.card[data-interactive]:hover {
+  transform: translateY(var(--key-rise));
+  box-shadow: var(--key-edge), var(--shadow-1);
+  border-color: var(--line-2);
+}
+.card[data-interactive]:active {
+  transform: translateY(var(--key-travel));
+  box-shadow: none;
+  transition-duration: var(--dur-instant);
+}
+
+/* ---------- Page shell ---------- */
+.page {
+  box-sizing: border-box;
+  max-width: calc(var(--page-width) + 2 * var(--page-gutter));
+  margin: 0 auto;
+  padding: clamp(32px, 5vw, 56px) var(--page-gutter) 96px;
+  outline: none;
+}
+.page:focus-visible {
+  box-shadow: none;
+}
+.pageBack {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  margin-bottom: var(--s-2);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.pageBack svg {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.pageBack:hover {
+  color: var(--accent-text);
+}
+.pageBack:hover svg {
+  transform: translateX(-3px);
+}
+.pageHead {
+  margin-bottom: var(--s-10);
+}
+.pageTitle {
+  margin: var(--s-6) 0 0;
+  font-size: clamp(36px, 6vw, var(--fs-h1));
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tr-display);
+  line-height: var(--lh-tight);
+  text-wrap: balance;
+}
+.pageAccent {
+  color: var(--accent-text);
+}
+.pageLead {
+  max-width: 60ch;
+  margin: var(--s-4) 0 0;
+  color: var(--ink-2);
+  font-size: clamp(var(--fs-body), 2vw, var(--fs-lead));
+  line-height: var(--lh-body);
+  text-wrap: pretty;
+}
+.pageNext {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-top: var(--s-20);
+  padding: var(--s-6);
+}
+.pageNextHint {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+}
+.pageNextLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tr-heading);
+}
+.pageNextLabel svg {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.pageNext:hover svg {
+  transform: translateX(4px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn:hover,
+  .btn:active,
+  .card[data-interactive],
+  .card[data-interactive]:hover,
+  .card[data-interactive]:active,
+  .pageNext:hover svg,
+  .pageBack:hover svg {
+    transform: none;
+    transition: none;
   }
 }

@@ -19,10 +19,16 @@ export const modCodes = (os: OS) => (os === 'mac' ? ['MetaLeft', 'MetaRight'] : 
 export const isModifierCode = (code: string) =>
   /^(Meta|Control|Alt|Shift)(Left|Right)$/.test(code) || code === 'CapsLock';
 
+/** A native range input: an <input> nobody types in, where Space means nothing but arrows do. */
+export function isSlider(target: unknown): boolean {
+  const el = target as { tagName?: string; type?: string } | null;
+  return el?.tagName === 'INPUT' && el.type === 'range';
+}
+
 /** Should the layer ignore this event entirely (typing in a field, IME composition)? */
 export function isTypingTarget(target: unknown): boolean {
   const el = target as { tagName?: string; isContentEditable?: boolean } | null;
-  if (!el || typeof el.tagName !== 'string') return false;
+  if (!el || typeof el.tagName !== 'string' || isSlider(target)) return false;
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || !!el.isContentEditable;
 }
 
@@ -30,7 +36,7 @@ export function isTypingTarget(target: unknown): boolean {
 export function isControlTarget(target: unknown): boolean {
   const el = target as { tagName?: string; getAttribute?: (n: string) => string | null } | null;
   if (!el || typeof el.tagName !== 'string') return false;
-  if (['BUTTON', 'A', 'SUMMARY', 'DETAILS'].includes(el.tagName)) return true;
+  if (['BUTTON', 'A', 'SUMMARY', 'DETAILS'].includes(el.tagName) || isSlider(target)) return true;
   const role = el.getAttribute?.('role') ?? '';
   return /^(button|link|option|listbox|radio|radiogroup|menuitem|menu|checkbox|switch|slider|tab|combobox)$/.test(role);
 }
