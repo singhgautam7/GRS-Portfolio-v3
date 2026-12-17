@@ -80,6 +80,16 @@ runtime API calls or keys in the bundle.
 - The playground scene is the design's isometric SVG, not an R3F orthographic scene.
 - Phones get their own 3D macropad (`PadKeyboard`, `layoutPad`: six keys + Enter) instead of only
   the design's CSS cluster. The CSS keys stay underneath as the real links and no-WebGL fallback.
+- Playground: phones also show the goal and the component row (the design's phone frame had no way to
+  win); the rail lists only components the engine models (no DNS, gateway, functions, object storage
+  or pub/sub); a scenario's back button and Esc go to the scenario list, not the home page.
+- Playground sliders and the goal bar fill with `--accent` (owner decision, 2026-12-17), not the
+  design's ok/warn/danger tones; health shows in the blocks, metrics and goal instead.
+- Playground extras the design does not have: a briefing before timed scenarios (`isTimed`), a score
+  for winning cheaply (best kept in `localStorage`, `grs:playground`), share links
+  (`scenarios/share.ts`, the setup lives in the hash), 2× speed, Space to pause, and the scenarios
+  `cache-down` and `budget`. The traffic slider always drags; `trafficFloor` stops a player dodging
+  a burst or failure with it. Advice shown on failure must be covered by an engine test.
 - Sound is on by default (owner's commit 373d0b3); it still needs a real gesture to start. Keys
   sound only while the landing hero is on screen (`heroInView`), never on other pages.
 - Landing order is projects first: Projects, Playground, Experience, Skills, About, Writing, Now,

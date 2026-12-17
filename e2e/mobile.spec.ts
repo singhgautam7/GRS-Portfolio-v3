@@ -24,6 +24,19 @@ test('mobile tab bar moves between pages', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Career/);
 });
 
+test('mobile playground: the goal is shown and can be won by touch', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/playground/#viral');
+  await expect(page.getByText(/Handle 10k requests/)).toBeVisible();
+  await page.getByRole('slider', { name: /Traffic/ }).fill('10000');
+  await page.getByRole('navigation', { name: 'Components' }).getByRole('button', { name: 'App servers' }).tap();
+  const sheet = page.getByRole('dialog', { name: 'Component settings' });
+  await sheet.getByRole('radio', { name: 'XL' }).tap();
+  await sheet.getByRole('button', { name: 'Done' }).tap();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText('Your app survived going viral.')).toBeVisible({ timeout: 45_000 });
+});
+
 test('mobile playground: scenarios, slider and break something', async ({ page }) => {
   await page.goto('/playground/');
   await expect(page.getByText('Best on desktop')).toBeVisible();

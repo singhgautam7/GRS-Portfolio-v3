@@ -155,7 +155,7 @@ test.describe('playground', () => {
 
 test('playground: site header on the landing, its own inside a scenario', async ({ page }) => {
   const siteNav = page.locator('header nav[aria-label="Primary"]');
-  const back = page.getByRole('link', { name: /Back to portfolio/ });
+  const back = page.getByRole('button', { name: /All scenarios/ });
   await page.goto('/playground/');
   await expect(siteNav.locator('[aria-current="page"]')).toHaveText('Playground');
   await expect(back).toHaveCount(0);
@@ -171,13 +171,51 @@ test('playground: site header on the landing, its own inside a scenario', async 
   await expect(siteNav).toBeVisible();
   await expect(back).toHaveCount(0);
   await page.goForward();
+  // The scenario's own way out, and Esc, go up one step: scenario, landing, home.
   await back.click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('I build systems');
+  await expect(page).toHaveURL(/\/playground\/$/);
   await expect(siteNav).toBeVisible();
+  await page.getByRole('button', { name: /Black Friday/ }).click();
+  await expect(back).toBeVisible();
+  await page.keyboard.press('Escape'); // the briefing first
+  await expect(page.getByRole('dialog', { name: 'Briefing' })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/playground\/$/);
+  await expect(siteNav).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('I build systems');
+});
+
+test('playground: Black Friday waits for its briefing, and its slider drags', async ({ page }) => {
+  await page.goto('/playground/#black-friday');
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  await expect(play).toBeAttached(); // paused behind the briefing
+  await page.getByRole('button', { name: 'Start the clock' }).click();
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  const slider = page.getByRole('slider', { name: /Traffic/ });
+  const box = (await slider.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.15, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  expect(Math.abs(Number(await slider.inputValue()) - 10_000)).toBeLessThan(1000);
+  await page.keyboard.press('Space'); // the slider still has focus
+  await expect(play).toBeVisible();
+});
+
+test('playground: a shared link opens the same setup', async ({ page }) => {
+  await page.goto('/playground/#free');
+  await page.getByRole('navigation', { name: 'Components' }).getByRole('button', { name: 'App servers' }).click();
+  await page.getByRole('slider', { name: /Traffic/ }).fill('9000');
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  await expect(page).toHaveURL(/#free\?.*app=5M.*rps=9000/);
+  await page.reload();
+  await expect(page.getByText('9,000').first()).toBeVisible();
+  await expect(page.getByText('5 servers')).toBeVisible();
 });
 
 test.describe('playground component rail', () => {
-  test('existing parts say already added; missing parts get added; unmodelled say so', async ({ page }) => {
+  test('existing parts say already added; missing parts get added', async ({ page }) => {
     await page.goto('/playground/#viral');
     const rail = page.getByRole('navigation', { name: 'Components' });
     await rail.getByRole('button', { name: 'Load balancer' }).hover();
@@ -186,8 +224,7 @@ test.describe('playground component rail', () => {
     await expect(page.getByRole('region', { name: 'Queue settings' })).toBeVisible();
     await expect(page.getByRole('tooltip')).toContainText('already added');
     await page.getByRole('button', { name: 'Remove queue' }).click();
-    await rail.getByRole('button', { name: 'DNS' }).hover();
-    await expect(page.getByRole('tooltip')).toContainText('isn’t in the simulation yet');
+    await expect(rail.getByRole('button')).toHaveCount(8);
   });
 });
 

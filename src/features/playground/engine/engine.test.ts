@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { CAL, TIERS, nodeP95 } from './calibration';
-import { computeFlow, createSim, monthlyCost, resultLines } from './sim';
+import { CAL, TIERS, cachePrice, nodeP95 } from './calibration';
+import { computeFlow, createSim, monthlyCost, resultLines, resultTitle } from './sim';
 import { SCHEMA_VERSION } from './model';
 import type { Graph, Health } from './model';
 import { scenario } from '../scenarios';
+import { fromHash, setupHash } from '../scenarios/share';
+import { scoreLine } from '../ui/format';
 
 const healthy: Health = { deadServers: [], cacheDownAt: null, primaryDownAt: null };
 const graph = (o: Partial<Graph> = {}): Graph => ({ schemaVersion: SCHEMA_VERSION, cdn: false, app: { instances: 4, tier: 'M' }, cache: null, db: { replicas: 1 }, queue: null, ...o });
@@ -117,7 +119,7 @@ describe('scenarios', () => {
     const weak = createSim(scenario('black-friday'));
     run(weak, 30);
     expect(weak.state.goal.status).toBe('failed');
-    expect(resultLines(scenario('black-friday'), weak.state)[0]).toContain('hit 100%');
+    expect(resultLines(scenario('black-friday'), weak.state)[0]).toContain('couldn’t keep up');
 
     const strong = createSim(scenario('black-friday'));
     strong.dispatch({ type: 'tier', tier: 'XL' });
@@ -126,6 +128,94 @@ describe('scenarios', () => {
     strong.dispatch({ type: 'workers', n: 4 });
     run(strong, 81);
     expect(strong.state.goal.status).toBe('met');
+  });
+  test('black friday: the advice it gives on failure really works, and slow is not called dropped', () => {
+    const go = (tier: 'M' | 'L', n: number) => {
+      const sim = createSim(scenario('black-friday'));
+      sim.dispatch({ type: 'tier', tier });
+      sim.dispatch({ type: 'instances', n });
+      return run(sim, 81);
+    };
+    expect(go('L', 6).goal.status).toBe('met');
+    expect(go('M', 12).goal.status).toBe('met');
+    const slow = go('M', 11);
+    expect(slow.goal.status).toBe('failed');
+    expect(resultTitle(scenario('black-friday'), slow)).toContain('too slowly');
+  });
+  test('a higher cache hit ratio costs more, steeply at the top', () => {
+    expect(cachePrice(0.8)).toBe(CAL.cache.price);
+    expect(cachePrice(0.95) - cachePrice(0.9)).toBeGreaterThan(cachePrice(0.9) - cachePrice(0.8));
+    expect(monthlyCost(graph({ cache: { hitRatio: 0.95 } })) - monthlyCost(graph())).toBe(cachePrice(0.95));
+  });
+  test('traffic can be dragged in every scenario, but not below a burst or a failure', () => {
+    const bf = createSim(scenario('black-friday'));
+    bf.dispatch({ type: 'traffic', rps: 9000 });
+    expect(run(bf, 2).rps).toBe(9000); // the script used to take the slider away
+    bf.dispatch({ type: 'instances', n: 12 });
+    expect(run(bf, 20).rps).toBe(15_000);
+    expect(bf.dispatch({ type: 'traffic', rps: 0 }).rps).toBe(15_000);
+    expect(bf.dispatch({ type: 'traffic', rps: 16_000 }).rps).toBe(16_000);
+    expect(createSim(scenario('db-down')).dispatch({ type: 'traffic', rps: 0 }).rps).toBe(6000);
+    expect(createSim(scenario('viral')).dispatch({ type: 'traffic', rps: 0 }).rps).toBe(0);
+  });
+  test('cache goes cold: two replicas win, one is too slow, none drops requests', () => {
+    const go = (n: number) => {
+      const sim = createSim(scenario('cache-down'));
+      sim.dispatch({ type: 'replicas', n });
+      return run(sim, 50);
+    };
+    expect(go(2).goal.status).toBe('met');
+    expect(go(1).goal.status).toBe('failed');
+    expect(resultTitle(scenario('cache-down'), go(1))).toContain('slow');
+    expect(resultTitle(scenario('cache-down'), go(0))).toContain('drowned');
+  });
+  test('cache goes cold: taking the cache out around the failure does not dodge it', () => {
+    const early = createSim(scenario('cache-down'));
+    run(early, 5);
+    early.dispatch({ type: 'fail', what: 'cache' }); // would be back 30s later, inside the window
+    expect(run(early, 50).goal.status).toBe('failed');
+    const swap = createSim(scenario('cache-down'));
+    run(swap, 24);
+    swap.dispatch({ type: 'toggle', node: 'cache' });
+    run(swap, 2);
+    swap.dispatch({ type: 'toggle', node: 'cache' });
+    expect(run(swap, 30).goal.status).toBe('failed');
+  });
+  test('budget: the starting setup is healthy but too expensive; right-sizing wins', () => {
+    const sim = createSim(scenario('budget'));
+    expect(run(sim, 5).goal.checks).toEqual([false, true, true, true]);
+    sim.dispatch({ type: 'tier', tier: 'M' });
+    sim.dispatch({ type: 'instances', n: 8 });
+    sim.dispatch({ type: 'replicas', n: 0 });
+    expect(sim.dispatch({ type: 'cacheHit', ratio: 0.8 }).goal.checks).toEqual([true, true, true, true]); // live even when paused
+    expect(run(sim, 31).goal.status).toBe('met');
+  });
+  test('a win is scored on the most it cost while the clock ran', () => {
+    const sim = createSim(scenario('db-down'));
+    sim.dispatch({ type: 'replicas', n: 1 });
+    const asked = monthlyCost(sim.state.graph);
+    const s = run(sim, 40);
+    expect(s.goal.status).toBe('met');
+    expect(monthlyCost(s.graph)).toBeLessThan(asked); // the failover used the replica up
+    expect(monthlyCost(s.goal.setup!)).toBe(asked);
+    expect(scoreLine(1855, null)).toBe('Solved for $1,855 a month. Can you beat it?');
+    expect(scoreLine(1800, 1855)).toContain('$55 less');
+    expect(scoreLine(1900, 1855)).toContain('Your best is $1,855');
+  });
+  test('share link: round-trips a setup, and a tampered one is clamped or ignored', () => {
+    const g = graph({ cdn: true, app: { instances: 6, tier: 'L' }, cache: { hitRatio: 0.85 }, db: { replicas: 2 }, queue: { workers: 3 } });
+    const back = fromHash(setupHash(scenario('free'), g, 9000))!;
+    expect(back.graph).toEqual(g);
+    expect(back.rps).toBe(9000);
+    expect(fromHash(setupHash(scenario('free'), graph(), 0))).toMatchObject({ graph: graph(), rps: 0 });
+    expect(fromHash('#free?app=99XL&hit=400&rep=77&wrk=0&rps=1e9')).toMatchObject({
+      graph: { app: { instances: 12, tier: 'XL' }, cache: { hitRatio: 0.95 }, db: { replicas: 4 }, queue: { workers: 1 } },
+      rps: scenario('free').rps,
+    });
+    expect(fromHash('#free?app=<b>')).toBe(scenario('free'));
+    expect(fromHash('#viral')).toBe(scenario('viral'));
+    expect(fromHash('#nope?app=4M')).toBeNull();
+    expect(fromHash('#black-friday?app=4M&rps=0')!.rps).toBe(3000); // the script owns the traffic
   });
   test('free build has no goal', () => {
     const sim = createSim(scenario('free'));

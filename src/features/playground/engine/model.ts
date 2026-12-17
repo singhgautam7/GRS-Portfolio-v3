@@ -76,6 +76,9 @@ export interface GoalState {
   progress: number;
   checks: boolean[];
   endedAt: number | null;
+  /** The most expensive setup used while the clock ran. A win is scored on it and shares it, so
+   * cutting costs on the last tick, or losing a replica to a failover, changes neither. */
+  setup: Graph | null;
 }
 
 export interface Incident {

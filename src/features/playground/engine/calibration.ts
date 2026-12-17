@@ -25,6 +25,7 @@ export const CAL = {
   lb: { cap: 50_000, baseMs: 2, price: 25 },
   cdn: { baseMs: 8, price: 40 },
   app: { baseMs: 12 },
+  /** `price` buys an 80% hit ratio; see cachePrice. */
   cache: { cap: 60_000, baseMs: 1.5, price: 90 },
   db: { cap: 2500, baseMs: 6, primaryPrice: 260, replicaPrice: 180 },
   queue: { baseMs: 4, price: 30, maxBacklog: 50_000 },
@@ -35,6 +36,9 @@ export const CAL = {
   /** p95 of an exponential response time = mean × ln(20) ≈ 3. */
   p95Factor: Math.log(20),
   maxLatencyMs: 5000,
+
+  /** Most of each thing a setup can have. */
+  max: { instances: 12, replicas: 4, workers: 10, hitRatio: 0.95, rps: 20_000 },
 
   /** Failure timings (seconds). */
   healthCheckS: 3,
@@ -49,6 +53,9 @@ export const CAL = {
   /** Seconds of history kept for sparklines. */
   historyS: 30,
 } as const;
+
+/** A higher hit ratio means keeping more in memory, and the last few percent cost the most. */
+export const cachePrice = (hitRatio: number) => Math.round((CAL.cache.price * 0.2) / (1 - hitRatio));
 
 /** p95 latency (ms) of one node at utilisation ρ. */
 export const nodeP95 = (baseMs: number, rho: number) =>

@@ -125,9 +125,10 @@
   border: 1px solid var(--line-2);
   background: var(--surface);
   color: var(--ink);
+  font: inherit;
   font-size: var(--fs-small);
-  text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
 }
 .topMid {
   display: flex;
@@ -177,7 +178,7 @@
   border-color: var(--danger);
 }
 .caret {
-  font-size: var(--fs-micro);
+  margin-right: -4px;
   color: var(--ink-3);
 }
 .reset {
@@ -299,14 +300,6 @@
   color: var(--ink);
   box-shadow: var(--cap-ui-pressed);
 }
-.railKey[data-state='soon'] {
-  opacity: 0.45;
-  cursor: default;
-}
-.railKey[data-state='soon']:active {
-  transform: none;
-  box-shadow: var(--cap-ui-raised);
-}
 .railCount {
   position: absolute;
   top: -5px;
@@ -377,6 +370,7 @@
 .goalStatus {
   font-family: var(--font-mono);
   font-size: 10.5px;
+  white-space: nowrap;
 }
 .goalText {
   font-size: var(--fs-small);
@@ -424,7 +418,7 @@
 }
 .bar div {
   height: 100%;
-  background: var(--ok);
+  background: var(--accent);
   border-radius: 3px;
   transition: width var(--dur-base) linear;
 }
@@ -665,12 +659,12 @@
 .traffic::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--tone) var(--fill), var(--surface-2) var(--fill));
+  background: linear-gradient(90deg, var(--accent) var(--fill), var(--surface-2) var(--fill));
 }
 .traffic::-moz-range-track {
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--tone) var(--fill), var(--surface-2) var(--fill));
+  background: linear-gradient(90deg, var(--accent) var(--fill), var(--surface-2) var(--fill));
 }
 .traffic::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -689,15 +683,15 @@
   background: var(--cap-ui-bg);
   box-shadow: var(--cap-ui-shadow), var(--shadow-1);
 }
-.traffic:disabled {
-  cursor: default;
-}
 .range:focus-visible,
 .traffic:focus-visible {
   box-shadow: none;
   outline: 2px solid var(--accent);
   outline-offset: 4px;
   border-radius: 6px;
+}
+.traffic:focus-visible {
+  outline-offset: 0; /* clear of the readout above it */
 }
 
 /* traffic card */
@@ -728,11 +722,39 @@
   font-size: 18px;
   cursor: pointer;
 }
+/* 2× speed, and Share on phones: a quiet key that stays lit while it is on. */
+.speed {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -10px; /* the play key and this one read as a pair */
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.speed[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.mBtns .speed {
+  width: auto;
+  height: 48px;
+  margin: 0;
+}
 .trafficBody {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 5px; /* three rows inside the design's 104px card */
+  line-height: 1;
 }
 .trafficLabel {
   font-size: var(--fs-small);
@@ -865,7 +887,7 @@
 }
 .pickGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
 }
@@ -891,7 +913,6 @@
     translate: 0 14px;
   }
 }
-.pickGrid .pickCard[data-first='true'],
 .pickGrid .pickCard:hover {
   border-color: var(--accent);
 }
@@ -949,6 +970,18 @@
   line-height: 1.08;
   text-wrap: balance;
 }
+.score {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+  color: var(--accent-text);
+}
+.briefGoal {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
 .resultStats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -992,6 +1025,14 @@
   gap: 10px;
   margin-top: 4px;
   flex-wrap: wrap;
+}
+
+.resultBtns:has(> :nth-child(4)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.resultBtns:has(> :nth-child(4)) > * {
+  padding-inline: 8px;
 }
 
 /* Goal met: the card pops with the spring, the dot rings out, the stats key in one by one. */
@@ -1055,6 +1096,36 @@
   }
 }
 
+/* Short laptop screens: six scenarios and the whole metrics column still fit. */
+@media (max-height: 800px) {
+  .page .pickerWrap {
+    gap: 16px;
+  }
+  .page .pickTitle {
+    font-size: 34px;
+  }
+  .page .pickGrid .pickCard {
+    gap: 8px;
+    padding: 18px 22px;
+  }
+  .side,
+  .goal {
+    gap: 6px;
+  }
+  .metric {
+    padding: 8px 16px;
+  }
+  .metricSub {
+    display: none;
+  }
+  .sparkWrap {
+    grid-row: auto;
+  }
+  .metricValue {
+    margin-top: 0;
+  }
+}
+
 /* ---------- mobile (4d) ---------- */
 .mPage {
   position: relative;
@@ -1084,8 +1155,9 @@
   border: 1px solid var(--line-2);
   background: var(--surface);
   color: var(--ink);
+  font: inherit;
   font-size: var(--fs-small);
-  text-decoration: none;
+  cursor: pointer;
 }
 .mTitle {
   display: flex;
@@ -1128,9 +1200,34 @@
   font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
+.mGoal {
+  margin: 8px 16px 0;
+  padding: 12px 14px;
+}
 .mScene {
-  height: 330px;
-  margin-top: 12px;
+  height: 230px; /* the design's 330px, less the goal and component rows it did not have */
+}
+/* Component row: the desktop rail with full names, one swipeable line. */
+.mRail {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mRail :is(.railGroup, .railGrid) {
+  display: contents;
+}
+.mRail :is(.railTitle, .railNote) {
+  display: none;
+}
+.mRail .railKey {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 .mHint {
   margin: 12px 16px 0;
@@ -1167,13 +1264,14 @@
   font-weight: var(--fw-semibold);
 }
 .mTraffic strong {
+  white-space: nowrap;
   font-size: 22px;
   letter-spacing: -0.02em;
 }
 .mBtns {
   display: grid;
-  grid-template-columns: 56px 1fr;
-  gap: 10px;
+  grid-template-columns: 44px 44px 44px 1fr;
+  gap: 8px;
 }
 .mPlay {
   height: 48px;
@@ -1194,8 +1292,9 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: var(--fs-small);
   font-weight: var(--fw-medium);
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -1260,11 +1359,29 @@
     transform: translateY(-50%) translateX(-8px);
   }
 }
+/* Component settings on a phone: the same panel, inside the bottom sheet. */
+.inspector.mInspector {
+  position: static;
+  width: auto;
+  padding: 12px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  border: none;
+  box-shadow: none;
+  transition: none;
+}
+.mInspector .stepper button,
+.mInspector .tiers button {
+  min-width: 48px;
+  height: 44px;
+}
+.mInspector .range {
+  height: 44px;
+}
 /* ---------- everything clickable moves like a key ---------- */
 .back,
 .breakBtn,
 .reset,
 .play,
+.speed,
 .remove,
 .mBack,
 .mPlay,
@@ -1279,6 +1396,7 @@
 .breakBtn:hover,
 .reset:hover,
 .play:hover,
+.speed:hover,
 .remove:hover,
 .mBack:hover,
 .mPlay:hover,
@@ -1290,6 +1408,7 @@
 .breakBtn:active,
 .reset:active,
 .play:active,
+.speed:active,
 .remove:active,
 .mBack:active,
 .mPlay:active,
@@ -1303,7 +1422,7 @@
     transform var(--dur-fast) var(--ease-press),
     box-shadow var(--dur-fast) var(--ease-press);
 }
-.railKey:hover:not([data-state='soon']) {
+.railKey:hover {
   transform: translateY(var(--key-rise));
 }
 
@@ -1325,6 +1444,7 @@
   .breakBtn,
   .reset,
   .play,
+  .speed,
   .remove,
   .railKey,
   .mBack,
@@ -1338,6 +1458,7 @@
   .breakBtn:hover,
   .reset:hover,
   .play:hover,
+  .speed:hover,
   .remove:hover,
   .railKey:hover,
   .mBack:hover,

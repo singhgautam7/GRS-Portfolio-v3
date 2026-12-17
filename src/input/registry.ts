@@ -18,6 +18,7 @@ export type ShortcutId =
   | 'palette'
   | 'playground'
   | 'sheet'
+  | 'play'
   | 'escape'
   | 'go:about'
   | 'go:experience'
@@ -57,7 +58,8 @@ export const SHORTCUTS: Shortcut[] = [
     keyLabel: 'Playground',
   },
   { id: 'sheet', label: 'This sheet', group: 'GENERAL', keys: ['?'], code: 'Slash', keyLabel: 'Shortcuts' },
-  { id: 'escape', label: 'Close / exit playground', group: 'GENERAL', keys: ['esc'], accent: ['esc'] },
+  { id: 'play', label: 'Pause / play the playground', group: 'GENERAL', keys: ['space'] },
+  { id: 'escape', label: 'Close / leave playground', group: 'GENERAL', keys: ['esc'], accent: ['esc'] },
   { id: 'go:about', label: 'About', group: 'GO TO', keys: ['G', 'then', 'A'], code: 'KeyA', keyLabel: 'About', chord: 'a', target: 'about' },
   { id: 'go:experience', label: 'Experience', group: 'GO TO', keys: ['G', 'then', 'E'], code: 'KeyE', keyLabel: 'Experience', chord: 'e', target: 'experience' },
   { id: 'go:projects', label: 'Projects', group: 'GO TO', keys: ['G', 'then', 'P'], code: 'KeyP', keyLabel: 'Projects', chord: 'p', target: 'projects' },
